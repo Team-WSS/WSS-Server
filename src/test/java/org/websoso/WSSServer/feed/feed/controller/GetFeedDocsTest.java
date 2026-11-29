@@ -68,7 +68,9 @@ class GetFeedDocsTest {
             "",
             "- collection이 null — 컬렉션을 연결하지 않은 피드입니다.",
             "- collection.isAvailable이 true — 사용할 수 있는 컬렉션입니다. collectionId로 기존 컬렉션 상세에 이동합니다.",
-            "  collectionName·collectionDescription·novelCount·coverImage(대표 작품 이미지)를 함께 줍니다.",
+            "  collectionName·collectionDescription·novelCount와 novelImages를 함께 줍니다.",
+            "  novelImages는 컬렉션에 저장된 표시 순서 앞에서부터 최대 5개 작품의 이미지 URL입니다(컬렉션 목록 미리보기와 같은 규칙).",
+            "  대표 작품을 따로 앞에 두지 않으며, 작품이 5개보다 적으면 실제 개수만 담습니다. novelCount는 전체 작품 수입니다.",
             "- collection.isAvailable이 false — 연결했지만 지금은 사용할 수 없는 컬렉션입니다('해당 컬렉션을 찾을 수 없어요').",
             "  컬렉션이 삭제·비공개됐거나, 피드 작성자 또는 조회자와 컬렉션 작성자가 어느 방향이든 차단 관계인 경우입니다.",
             "  이때 collectionId를 포함한 나머지 값은 모두 null이며 컬렉션 상세로 이동할 수 없습니다.",
@@ -103,7 +105,12 @@ class GetFeedDocsTest {
     @Test
     void documentGetFeedWithAvailableCollection() throws Exception {
         givenFeed(FeedCollectionDetailResponse.available(COLLECTION_ID, "취향 저격 로판", "여주가 강한 로맨스 판타지 모음",
-                12, "https://image.websoso/novel/7.png"));
+                12, List.of(
+                        "https://image.websoso/novel/11.png",
+                        "https://image.websoso/novel/12.png",
+                        "https://image.websoso/novel/13.png",
+                        "https://image.websoso/novel/14.png",
+                        "https://image.websoso/novel/15.png")));
 
         mockMvc.perform(get(PATH, FEED_ID).with(accessToken(USER_ID)))
                 .andExpect(status().isOk())
@@ -112,6 +119,9 @@ class GetFeedDocsTest {
                 .andExpect(jsonPath("$.collection.isAvailable").value(true))
                 .andExpect(jsonPath("$.collection.collectionId").value(COLLECTION_ID))
                 .andExpect(jsonPath("$.collection.novelCount").value(12))
+                .andExpect(jsonPath("$.collection.novelImages.length()").value(5))
+                .andExpect(jsonPath("$.collection.novelImages[0]").value("https://image.websoso/novel/11.png"))
+                .andExpect(jsonPath("$.collection.coverImage").doesNotExist())
                 .andDo(document("feeds-get", resource(feed().build())));
     }
 
@@ -128,7 +138,7 @@ class GetFeedDocsTest {
                 .andExpect(jsonPath("$.collection.collectionName").isEmpty())
                 .andExpect(jsonPath("$.collection.collectionDescription").isEmpty())
                 .andExpect(jsonPath("$.collection.novelCount").isEmpty())
-                .andExpect(jsonPath("$.collection.coverImage").isEmpty())
+                .andExpect(jsonPath("$.collection.novelImages").isEmpty())
                 .andDo(document("feeds-get-unavailable-collection", resource(feed().build())));
     }
 
@@ -199,7 +209,9 @@ class GetFeedDocsTest {
                         .description("[컬렉션] 컬렉션 설명. 설명이 없거나 사용할 수 없으면 null"),
                 fieldWithPath("collection.novelCount").type(NUMBER).optional()
                         .description("[컬렉션] 컬렉션에 담긴 작품 수. 사용할 수 없으면 null"),
-                fieldWithPath("collection.coverImage").type(STRING).optional()
-                        .description("[컬렉션] 표지로 쓰는 대표 작품 이미지. 사용할 수 없으면 null"));
+                fieldWithPath("collection.novelImages").type(ARRAY).optional()
+                        .attributes(key("itemsType").value("string"))
+                        .description("[컬렉션] 표시 순서 앞에서부터 최대 5개 작품의 이미지 URL. 작품이 5개보다 적으면 실제 개수만 담는다. "
+                                + "대표 작품을 따로 앞에 두지 않는다. 사용할 수 없으면 null"));
     }
 }

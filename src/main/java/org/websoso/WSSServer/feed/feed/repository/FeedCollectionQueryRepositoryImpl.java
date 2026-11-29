@@ -16,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.websoso.WSSServer.collection.domain.QCollectionNovel;
 import org.websoso.WSSServer.feed.feed.repository.projection.FeedCollectionRow;
-import org.websoso.WSSServer.novel.domain.QNovel;
 import org.websoso.WSSServer.user.domain.QBlock;
 
 @Repository
@@ -35,10 +34,8 @@ public class FeedCollectionQueryRepositoryImpl implements FeedCollectionQueryRep
     }
 
     // 피드 한 건이 한 행이다. 같은 컬렉션을 연결한 피드가 여러 개여도 피드마다 작성자 차단 여부를 따로 판단한다.
-    // 컬렉션이 삭제돼도 피드 행은 남아야 하므로 컬렉션과 대표 작품은 외부 조인으로 읽는다.
+    // 컬렉션이 삭제돼도 피드 행은 남아야 하므로 컬렉션은 외부 조인으로 읽는다.
     private JPAQuery<FeedCollectionRow> feedCollectionRowsQuery(List<Long> feedIds, Long viewerId) {
-        QNovel representativeNovel = new QNovel("feedCollectionRepresentativeNovel");
-
         return jpaQueryFactory
                 .select(Projections.constructor(
                         FeedCollectionRow.class,
@@ -48,13 +45,11 @@ public class FeedCollectionQueryRepositoryImpl implements FeedCollectionQueryRep
                         collection.description,
                         collection.isPublic,
                         novelCount(),
-                        representativeNovel.novelImage,
                         isBlockedWithWriter(),
                         isBlockedWithViewer(viewerId)
                 ))
                 .from(feed)
                 .leftJoin(collection).on(feed.collectionId.eq(collection.collectionId))
-                .leftJoin(representativeNovel).on(collection.representativeNovelId.eq(representativeNovel.novelId))
                 .where(
                         feed.feedId.in(feedIds),
                         feed.collectionId.isNotNull()

@@ -1,5 +1,6 @@
 package org.websoso.WSSServer.feed.feed.repository.projection;
 
+import java.util.List;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedCollectionDetailResponse;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedCollectionSummaryResponse;
 
@@ -10,7 +11,6 @@ import org.websoso.WSSServer.feed.feed.controller.dto.FeedCollectionSummaryRespo
  * 컬렉션이 삭제됐으면 컬렉션 값은 모두 {@code null}이다.
  *
  * @param collectionId        실제로 존재하는 컬렉션의 식별자. 삭제된 컬렉션이면 {@code null}이다.
- * @param coverImage          컬렉션 대표 작품의 이미지
  * @param isBlockedWithWriter 피드 작성자와 컬렉션 소유자가 어느 방향이든 차단 관계인지
  * @param isBlockedWithViewer 조회자와 컬렉션 소유자가 어느 방향이든 차단 관계인지. 비로그인 조회는 항상 {@code false}다.
  */
@@ -21,7 +21,6 @@ public record FeedCollectionRow(
         String collectionDescription,
         Boolean isPublic,
         Long novelCount,
-        String coverImage,
         Boolean isBlockedWithWriter,
         Boolean isBlockedWithViewer
 ) {
@@ -45,13 +44,16 @@ public record FeedCollectionRow(
         return FeedCollectionSummaryResponse.available(collectionId, collectionName, toInteger(novelCount));
     }
 
-    public FeedCollectionDetailResponse toDetail() {
+    /**
+     * 작품 이미지는 이 행이 읽지 않는다. 사용 가능한 컬렉션일 때만 호출하는 쪽이 미리보기를 따로 읽어 넘긴다.
+     */
+    public FeedCollectionDetailResponse toDetail(List<String> novelImages) {
         if (!isAvailable()) {
             return FeedCollectionDetailResponse.unavailable();
         }
 
         return FeedCollectionDetailResponse.available(collectionId, collectionName, collectionDescription,
-                toInteger(novelCount), coverImage);
+                toInteger(novelCount), novelImages);
     }
 
     private static Integer toInteger(Long value) {

@@ -19,7 +19,11 @@ import org.websoso.WSSServer.novel.service.GenreServiceImpl;
 import org.websoso.WSSServer.user.domain.AvatarProfile;
 import org.websoso.WSSServer.domain.Genre;
 import org.websoso.WSSServer.domain.common.FeedGetOption;
+import org.websoso.WSSServer.collection.application.CollectionFindApplication;
+import org.websoso.WSSServer.collection.controller.dto.CollectionNovelSummaryGetResponse;
+import org.websoso.WSSServer.collection.service.CollectionQueryService;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedCollectionDetailResponse;
+import org.websoso.WSSServer.feed.feed.repository.projection.FeedCollectionRow;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedGetResponse;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedInfo;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedsGetResponse;
@@ -41,6 +45,11 @@ public class FeedFindApplication {
     private static final int DEFAULT_PAGE_NUMBER = 0;
     private static final int POPULAR_FEED_CANDIDATE_SIZE = 20;
 
+    /**
+     * 피드 상세 컬렉션 카드에 보여 주는 작품 이미지 수. 컬렉션 목록 카드의 미리보기와 같은 규칙을 쓴다.
+     */
+    private static final int FEED_COLLECTION_NOVEL_IMAGE_SIZE = CollectionFindApplication.NOVEL_PREVIEW_SIZE;
+
     private final GenreServiceImpl genreService;
     private final UserService userService;
     private final FeedServiceImpl feedServiceImpl;
@@ -50,6 +59,7 @@ public class FeedFindApplication {
     private final FeedLikeService feedLikeService;
     private final BlockService blockService;
     private final CommentQueryService commentQueryService;
+    private final CollectionQueryService collectionQueryService;
 
     @Transactional(readOnly = true)
     public FeedGetResponse getFeedById(User user, Long feedId) {
@@ -80,7 +90,7 @@ public class FeedFindApplication {
         int commentCount = commentQueryService.countVisibleComments(feedId, blockedUserIds);
 
         // 피드에 연결된 컬렉션을 조회 시점의 공개·삭제·차단 상태로 판단해 가져오기
-        FeedCollectionDetailResponse collection = feedQueryService.findFeedCollectionDetail(feed, user.getUserId());
+        FeedCollectionDetailResponse collection = findFeedCollectionDetail(feed, user.getUserId());
 
         return FeedGetResponse.of(feed, feedUserBasicInfo, novel, isLiked, isMyFeed, commentCount, collection);
     }
@@ -182,6 +192,30 @@ public class FeedFindApplication {
 
         return UserFeedsGetResponse.of(visibleFeeds.hasNext(), feedsCount, userFeedGetResponseList);
 
+    }
+
+    /**
+     * 컬렉션을 연결하지 않은 피드는 조회 없이 {@code null}이다. 연결한 컬렉션을 지금 사용할 수 없으면 작품 이미지를 읽지 않고
+     * 사용 불가 상태만 돌려준다. 사용할 수 있으면 컬렉션 목록의 미리보기 조회를 그대로 써서 표시 순서 앞쪽 작품 이미지를
+     * 한 번에 읽는다. 작품마다 따로 조회하지 않는다.
+     */
+    private FeedCollectionDetailResponse findFeedCollectionDetail(Feed feed, Long viewerId) {
+        if (feed.getCollectionId() == null) {
+            return null;
+        }
+
+        FeedCollectionRow row = feedQueryService.findFeedCollectionRow(feed, viewerId).orElse(null);
+        if (row == null || !row.isAvailable()) {
+            return FeedCollectionDetailResponse.unavailable();
+        }
+
+        List<String> novelImages = collectionQueryService
+                .findRecentNovelPreviews(List.of(row.collectionId()), FEED_COLLECTION_NOVEL_IMAGE_SIZE)
+                .getOrDefault(row.collectionId(), List.of()).stream()
+                .map(CollectionNovelSummaryGetResponse::novelImage)
+                .toList();
+
+        return row.toDetail(novelImages);
     }
 
 }

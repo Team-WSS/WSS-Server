@@ -61,9 +61,14 @@
 | 위치 | 사용 가능할 때 값 |
 |---|---|
 | 목록 카드 | `collectionId`, `collectionName`, `novelCount` |
-| 상세 | `collectionId`, `collectionName`, `collectionDescription`, `novelCount`, `coverImage` |
+| 상세 | `collectionId`, `collectionName`, `collectionDescription`, `novelCount`, `novelImages` |
 
-- `coverImage`는 컬렉션 대표 작품의 이미지다.
+- `novelImages`는 컬렉션에 저장된 표시 순서(`display_order` 오름차순) 앞에서부터 최대 5개 작품의 이미지 URL 배열이다.
+  컬렉션 목록 카드의 미리보기(`recentNovels`)와 같은 규칙이며, 피드 상세 기획 화면의 작품 이미지 5개 영역에 쓴다.
+  - 작품이 5개보다 적으면 실제 개수만 담는다. 빈 자리를 `null`이나 가짜 항목으로 채우지 않는다.
+  - 대표 작품을 따로 앞에 두거나 빼지 않는다. 대표 작품도 표시 순서상의 위치에 있을 때만 포함된다.
+  - `novelCount`는 이미지 수가 아니라 컬렉션의 전체 작품 수다.
+  - 사용 불가이면 `novelImages`도 `null`이다. 목록 카드에는 작품 이미지를 주지 않는다.
 - 사용 가능하면 클라이언트는 `collectionId`로 기존 컬렉션 상세에 이동한다.
 - 사용 불가이면 `collectionId`를 포함한 컬렉션 값과 상세 진입 정보를 내보내지 않는다.
   클라이언트는 기획의 "해당 컬렉션을 찾을 수 없어요" 상태를 표시한다.
@@ -84,12 +89,17 @@
 ## 6. 조회 구조
 
 - `FeedCollectionQueryRepository`가 피드 기준으로 한 행씩 연결 컬렉션 값과 판정 값을 QueryDSL projection
-  (`FeedCollectionRow`)으로 읽는다. 컬렉션과 대표 작품은 외부 조인, 작품 수와 두 차단 관계는 서브 쿼리다.
+  (`FeedCollectionRow`)으로 읽는다. 컬렉션은 외부 조인, 작품 수와 두 차단 관계는 서브 쿼리다. 작품 이미지는 이 쿼리가 읽지 않는다.
 - 피드 기준 한 행이므로 같은 컬렉션을 여러 피드가 연결해도, 같은 컬렉션을 서로 다른 작성자가 연결해도
   피드마다 작성자 차단을 따로 판정한다.
 - 목록은 페이지에서 컬렉션을 연결한 피드만 모아 한 번 조회한다. 연결한 피드가 없거나 빈 페이지면 조회하지 않는다.
   피드 수와 관계없이 기존 목록 쿼리에 최대 1개만 더해진다.
-- 상세는 컬렉션을 연결했을 때만 같은 쿼리를 피드 한 건으로 실행한다.
+- 상세는 컬렉션을 연결했을 때만 같은 쿼리를 피드 한 건으로 실행한다. 미연결이면 컬렉션 관련 쿼리를 실행하지 않는다.
+- 상세에서 컬렉션을 사용할 수 있을 때만 작품 이미지를 읽는다. 컬렉션 목록이 쓰는 미리보기 조회
+  (`CollectionQueryService.findRecentNovelPreviews`, `display_order < 5`)를 그대로 써서 한 번에 읽으므로
+  작품 수만큼 조회가 늘지 않는다. 사용 불가이면 미리보기 조회를 하지 않는다.
+  상세의 컬렉션 관련 쿼리는 미연결 0개, 사용 불가 1개, 사용 가능 2개로 고정이다.
+- 두 조회를 조합하는 일은 피드 상세 유스케이스(`FeedFindApplication`)가 맡는다.
 
 ## 7. 필터와 추천
 
