@@ -85,6 +85,8 @@ class GetFeedsDocsTest {
             "  비로그인 조회에도 피드 작성자와 컬렉션 작성자의 차단 관계는 적용합니다.",
             "",
             "연결 컬렉션 정보는 페이지 단위로 한 번에 읽으므로 피드 수만큼 추가 조회가 생기지 않습니다.",
+            "생성 명세의 제약: 문서 생성기는 하위 필드가 있는 객체에 nullable을 표시하지 못합니다. 그래서 명세의 collection 객체 스키마에는",
+            "nullable이 없지만, 컬렉션을 연결하지 않은 피드의 collection은 실제로 null입니다(필드 설명과 응답 예시 참고).",
             "",
             "- 200 OK — 성공.");
 
@@ -142,7 +144,7 @@ class GetFeedsDocsTest {
                                 parameterWithName("feedsOption").type(SimpleType.STRING).optional().defaultValue("ALL")
                                         .description("ALL이면 전체, RECOMMENDED면 추천 피드"))
                         .responseSchema(RESPONSE_SCHEMA)
-                        .responseFields(responseFields())
+                        .responseFields(feedInfoPageFields())
                         .build())));
     }
 
@@ -160,7 +162,7 @@ class GetFeedsDocsTest {
         then(feedFindApplication).should().getFeeds(isNull(), eq(0L), eq(10), any());
     }
 
-    private FeedInfo feedInfo(Long feedId, Long novelId, String title, FeedCollectionSummaryResponse collection) {
+    static FeedInfo feedInfo(Long feedId, Long novelId, String title, FeedCollectionSummaryResponse collection) {
         return new FeedInfo(feedId, 7L, "웹소소", "https://image.websoso/avatar/1.png", "3일 전", "피드 본문",
                 3, false, 2, novelId, title, novelId == null ? null : 120, novelId == null ? null : 4.5f, false, false,
                 false, true, null, 0, novelId == null ? null : "fantasy", null, null, collection);
@@ -180,7 +182,10 @@ class GetFeedsDocsTest {
                         .description("[컬렉션] 컬렉션에 담긴 작품 수. 사용할 수 없으면 null"));
     }
 
-    private List<FieldDescriptor> responseFields() {
+    /**
+     * 소소피드와 작품 피드 탭이 함께 쓰는 응답({@code isLoadable} + {@code FeedInfo} 카드 배열)의 필드 서술.
+     */
+    static List<FieldDescriptor> feedInfoPageFields() {
         List<FieldDescriptor> fields = new ArrayList<>(List.of(
                 fieldWithPath("isLoadable").type(BOOLEAN).description("[페이지 정보] 다음 페이지가 있는지"),
                 fieldWithPath("feeds").type(ARRAY).description("[피드 카드] 피드 목록"),

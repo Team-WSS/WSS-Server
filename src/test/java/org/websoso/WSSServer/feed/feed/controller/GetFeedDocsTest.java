@@ -26,12 +26,15 @@ import com.epages.restdocs.apispec.ResourceSnippetParametersBuilder;
 import com.epages.restdocs.apispec.Schema;
 import com.epages.restdocs.apispec.SimpleType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.restdocs.test.autoconfigure.AutoConfigureRestDocs;
+import org.springframework.restdocs.constraints.Constraint;
 import org.springframework.restdocs.payload.FieldDescriptor;
+import org.springframework.restdocs.snippet.Attributes;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.websoso.WSSServer.feed.feed.application.FeedFindApplication;
@@ -56,6 +59,8 @@ class GetFeedDocsTest {
     private static final Long COLLECTION_ID = 31L;
     private static final String PATH = "/feeds/{feedId}";
 
+    private static final String SIZE_CONSTRAINT = "javax.validation.constraints.Size";
+
     private static final String TAG = "Feed";
     private static final String SUMMARY = "피드 상세 조회";
     private static final Schema RESPONSE_SCHEMA = Schema.schema("FeedGetResponse");
@@ -74,6 +79,10 @@ class GetFeedDocsTest {
             "- collection.isAvailable이 false — 연결했지만 지금은 사용할 수 없는 컬렉션입니다('해당 컬렉션을 찾을 수 없어요').",
             "  컬렉션이 삭제·비공개됐거나, 피드 작성자 또는 조회자와 컬렉션 작성자가 어느 방향이든 차단 관계인 경우입니다.",
             "  이때 collectionId를 포함한 나머지 값은 모두 null이며 컬렉션 상세로 이동할 수 없습니다.",
+            "",
+            "생성 명세의 제약: 문서 생성기는 하위 필드가 있는 객체에 nullable을 표시하지 못합니다. 그래서 명세의 collection 객체 스키마에는",
+            "nullable이 없지만, 컬렉션을 연결하지 않은 피드의 collection은 실제로 null입니다(필드 설명과 응답 예시 참고).",
+            "novelImages 배열은 최대 5개이며 명세의 maxItems로도 표시합니다.",
             "",
             "사용 가능 여부는 요청 시점의 공개·삭제·차단 상태로 판단합니다. 비공개 컬렉션은 소유자가 보더라도 사용할 수 없습니다.",
             "",
@@ -210,8 +219,17 @@ class GetFeedDocsTest {
                 fieldWithPath("collection.novelCount").type(NUMBER).optional()
                         .description("[컬렉션] 컬렉션에 담긴 작품 수. 사용할 수 없으면 null"),
                 fieldWithPath("collection.novelImages").type(ARRAY).optional()
-                        .attributes(key("itemsType").value("string"))
+                        .attributes(key("itemsType").value("string"), maxItems(5))
                         .description("[컬렉션] 표시 순서 앞에서부터 최대 5개 작품의 이미지 URL. 작품이 5개보다 적으면 실제 개수만 담는다. "
                                 + "대표 작품을 따로 앞에 두지 않는다. 사용할 수 없으면 null"));
+    }
+
+    /**
+     * 배열 최대 개수를 명세의 maxItems로 남긴다. restdocs-api-spec 0.20.2는 필드 속성 validationConstraints의
+     * Size 제약에서 maxItems를 만들고, 제약 이름은 javax.validation.constraints.Size만 인식한다.
+     * 응답 DTO에 검증 애너테이션을 붙이지 않고 문서 메타데이터로만 남긴다.
+     */
+    private static Attributes.Attribute maxItems(int max) {
+        return key("validationConstraints").value(List.of(new Constraint(SIZE_CONSTRAINT, Map.of("max", max))));
     }
 }

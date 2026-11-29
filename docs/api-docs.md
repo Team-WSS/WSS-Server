@@ -137,6 +137,31 @@ restdocs-api-spec의 `ResourceSnippet`은 요청 본문(`content`)이 비어 있
 - Swagger UI의 Try it out으로는 요청 본문을 보낼 수 없다는 사실도 `description`에 적는다.
 - 파트 이름과 생략·`null` 계약은 같은 문서 테스트 클래스에서 실제 multipart 요청으로 단언한다.
 
+#### 알려진 제약: 하위 필드가 있는 객체에는 nullable을 표시할 수 없다
+
+`GET /feeds/{feedId}`의 `collection`, `GET /feeds`·`GET /users/{userId}/feeds`·`GET /novels/{novelId}/feeds` 카드의
+`collection`은 연결이 없으면 `null`이다. 그런데 생성 명세의 이 객체 스키마에는 `nullable: true`가 없다.
+
+restdocs-api-spec 0.20.2의 `JsonSchemaFromFieldDescriptorsGenerator`는 하위 필드가 있는 경로를
+`processRemainingSegments`에서 `ObjectSchema.builder().title(...).description(...)`으로만 만들고,
+그 경로 서술의 `optional()`이나 타입을 보지 않는다. `optional()`을 `nullable: true`로 바꾸는 `checkNullable`은
+하위 필드가 없는 말단 필드(`handleEndOfPath`)에만 적용된다. 같은 경로를 `NULL` 타입으로 한 번 더 서술해 `oneOf`를 만드는
+병합(`reduceFieldDescriptors`)도 말단 필드에서만 효과가 있다. 공개 API(`ResourceSnippetParameters`, 필드 속성)에는
+이를 바꿀 입구가 없다.
+
+- 하위 필드 서술을 지우거나 타입을 `VARIES`로 바꿔 빈 객체 스키마로 만드는 우회는 하지 않는다. 그러면 `nullable`보다 중요한 구조 정보가 사라진다.
+- 생성 명세를 후처리하지 않는다.
+- 객체 필드 서술과 엔드포인트 `description`에 `null`이 될 수 있다는 사실을 적고, `null` 응답 예시를 함께 문서화한다.
+- 하위 말단 필드는 `optional()`로 `nullable: true`가 정상 생성된다.
+
+#### 배열 최대 개수(maxItems)는 validationConstraints의 Size 제약으로 남긴다
+
+생성기는 필드 속성 `validationConstraints`의 Size 제약에서 `minItems`/`maxItems`를 만든다(`ConstraintResolver.maybeMaxSizeArray`).
+제약 이름은 `javax.validation.constraints.Size`만 인식하므로 `ConstrainedFields`가 Jakarta 애너테이션에서 읽어 오는
+`jakarta.validation.constraints.Size`로는 생성되지 않는다. 응답 배열의 최대 개수는 응답 DTO에 검증 애너테이션을 붙이지 않고,
+문서 테스트에서 `key("validationConstraints").value(List.of(new Constraint("javax.validation.constraints.Size", Map.of("max", n))))`로
+문서 메타데이터에만 남긴다(`GetFeedDocsTest`의 `collection.novelImages`).
+
 ### 개발 중 Access Token을 얻는 흐름
 
 소셜 로그인만으로는 로컬에서 Access Token을 얻기 어렵다. Deprecated `POST /users/login`을

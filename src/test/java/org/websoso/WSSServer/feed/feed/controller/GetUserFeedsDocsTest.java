@@ -82,6 +82,9 @@ class GetUserFeedsDocsTest {
             "- collection.isAvailable이 false — 삭제·비공개됐거나 피드 작성자 또는 조회자와 컬렉션 작성자가 어느 방향이든",
             "  차단 관계인 컬렉션입니다. collectionId를 포함한 나머지 값은 모두 null이며 상세로 이동할 수 없습니다.",
             "",
+            "생성 명세의 제약: 문서 생성기는 하위 필드가 있는 객체에 nullable을 표시하지 못합니다. 그래서 명세의 collection 객체 스키마에는",
+            "nullable이 없지만, 컬렉션을 연결하지 않은 피드의 collection은 실제로 null입니다(필드 설명과 응답 예시 참고).",
+            "",
             "genreNames의 etc(그 외)는 작품을 연결하지 않은 피드입니다. 컬렉션만 연결한 피드도 etc에 포함됩니다.",
             "",
             "- 200 OK — 성공.");
