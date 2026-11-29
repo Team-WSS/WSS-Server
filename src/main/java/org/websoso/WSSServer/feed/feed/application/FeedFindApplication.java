@@ -19,6 +19,7 @@ import org.websoso.WSSServer.novel.service.GenreServiceImpl;
 import org.websoso.WSSServer.user.domain.AvatarProfile;
 import org.websoso.WSSServer.domain.Genre;
 import org.websoso.WSSServer.domain.common.FeedGetOption;
+import org.websoso.WSSServer.feed.feed.controller.dto.FeedCollectionDetailResponse;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedGetResponse;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedInfo;
 import org.websoso.WSSServer.feed.feed.controller.dto.FeedsGetResponse;
@@ -78,7 +79,10 @@ public class FeedFindApplication {
         List<Long> blockedUserIds = blockService.findBlockRelationUserIds(user.getUserId());
         int commentCount = commentQueryService.countVisibleComments(feedId, blockedUserIds);
 
-        return FeedGetResponse.of(feed, feedUserBasicInfo, novel, isLiked, isMyFeed, commentCount);
+        // 피드에 연결된 컬렉션을 조회 시점의 공개·삭제·차단 상태로 판단해 가져오기
+        FeedCollectionDetailResponse collection = feedQueryService.findFeedCollectionDetail(feed, user.getUserId());
+
+        return FeedGetResponse.of(feed, feedUserBasicInfo, novel, isLiked, isMyFeed, commentCount, collection);
     }
 
     @Transactional(readOnly = true)

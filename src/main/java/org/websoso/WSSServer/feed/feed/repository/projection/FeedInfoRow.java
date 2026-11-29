@@ -53,7 +53,8 @@ public record FeedInfoRow(
                 toInteger(imageCount),
                 genreName,
                 userNovelRating,
-                feedWriterNovelRating
+                feedWriterNovelRating,
+                null
         );
     }
 
