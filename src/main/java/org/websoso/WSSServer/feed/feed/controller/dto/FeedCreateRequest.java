@@ -11,6 +11,8 @@ public record FeedCreateRequest(
 
         Long novelId,
 
+        Long collectionId,
+
         @NotNull(message = "스포일러 여부는 null일 수 없습니다.")
         Boolean isSpoiler,
 
