@@ -33,8 +33,19 @@ public record FeedInfo(
         Integer imageCount,
         String genreName,
         Float userNovelRating,
-        Float feedWriterNovelRating
+        Float feedWriterNovelRating,
+        FeedCollectionSummaryResponse collection
 ) {
+
+    /**
+     * 연결 컬렉션은 피드 행과 별도로 페이지 단위로 한 번에 읽으므로, 읽은 뒤 이 메서드로 채운다.
+     */
+    public FeedInfo withCollection(FeedCollectionSummaryResponse collection) {
+        return new FeedInfo(feedId, userId, nickname, avatarImage, createdDate, feedContent, likeCount, isLiked,
+                commentCount, novelId, title, novelRatingCount, novelRating, isSpoiler, isModified, isMyFeed, isPublic,
+                thumbnailUrl, imageCount, genreName, userNovelRating, feedWriterNovelRating, collection);
+    }
+
     public static FeedInfo of(Feed feed, UserBasicInfo userBasicInfo, Novel novel, Boolean isLiked,
                               Boolean isMyFeed, String thumbnailUrl, Integer imageCount, User user) {
         return of(
@@ -96,7 +107,8 @@ public record FeedInfo(
                 imageCount,
                 genreName,
                 userNovelRating,
-                feedWriterNovelRating
+                feedWriterNovelRating,
+                null
         );
     }
 

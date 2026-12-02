@@ -34,10 +34,11 @@ public record FeedGetResponse(
         String novelGenre,
         String novelAuthor,
         Float feedWriterNovelRating,
-        String novelDescription
+        String novelDescription,
+        FeedCollectionDetailResponse collection
 ) {
     public static FeedGetResponse of(Feed feed, UserBasicInfo feedUserBasicInfo, Novel novel, Boolean isLiked,
-                                     Boolean isMyFeed, Integer commentCount) {
+                                     Boolean isMyFeed, Integer commentCount, FeedCollectionDetailResponse collection) {
         String title = null;
         Integer novelRatingCount = null;
         Float novelRating = null;
@@ -92,7 +93,8 @@ public record FeedGetResponse(
                 novelGenre,
                 novelAuthor,
                 feedWriterNovelRating,
-                novelDescription
+                novelDescription,
+                collection
         );
     }
 

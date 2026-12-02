@@ -95,6 +95,73 @@ API를 새로 문서화할 때 아래를 지킨다.
 - Swagger는 토큰을 발급하지 않는다. 엔드포인트 `description`에 Authorize에 실제 Access Token을 넣으라는
   한 줄 안내를 둔다.
 
+#### 알려진 제약: 인증 요구는 처음 읽은 문서 하나에서만 가져온다
+
+restdocs-api-spec 0.20.2의 `OpenApi3Generator.resourceModels2Operation`은 같은 경로·메서드의 문서들을 하나의
+operation으로 합치면서 `security`를 **첫 번째 문서**의 `securityRequirements`에서만 가져온다
+(`addSecurityItemFromSecurityRequirements(firstModelForPathAndMethod...)`). 문서를 읽는 순서는 Gradle 플러그인이
+`build/generated-snippets`를 `walkTopDown`으로 훑는 파일 시스템 순서라 정해져 있지 않다.
+Authorization 헤더 없이 보낸 오류 문서가 먼저 읽히면 인증이 필요한 API인데도 operation의 `security`가 통째로 빠진다.
+실제로 `PUT /feeds/{feedId}`가 이렇게 빠진 적이 있다.
+
+- 인증이 필요한 API는 **모든 문서를 Bearer 헤더가 있는 요청으로 만든다.**
+  `AUTH-001`(유효하지 않은 토큰)은 헤더를 빼지 않고 `TestBearerToken.tamperedAccessToken`으로 재현해 문서화한다.
+- 헤더가 아예 없는 요청의 `401 AUTH-001`은 같은 클래스에서 `document(...)` 없이 상태·코드만 단언한다.
+- 생성 명세를 후처리해 `security`를 채우지 않는다. 기존 컬렉션 문서 중 헤더 없는 요청을 문서화한 테스트는
+  지금은 우연히 다른 문서가 먼저 읽혀 `security`가 남아 있을 뿐이므로 같은 방식으로 옮겨야 한다.
+
+#### 알려진 제약: 선택 인증을 표현할 수 없다
+
+비로그인 조회를 허용하면서 토큰을 보내면 로그인 조회로 처리하는 API(예: `GET /feeds`, `GET /users/{userId}/feeds`)는
+OpenAPI로 `security: [{bearerAuthJWT: []}, {}]`처럼 빈 요구를 함께 둬야 정확하다. 그런데 restdocs-api-spec은
+문서마다 인증 요구를 하나(`SecurityRequirements`)만 기록하고, `ResourceSnippetParameters`에도 인증 요구를 지정하는
+입구가 없다. 생성기도 operation에 요구 하나만 추가한다. 따라서 문서 테스트만으로는 선택 인증을 표현할 수 없다.
+
+- 선택 인증 API의 문서는 모두 토큰을 보낸 요청으로 만들어 `security`가 `bearerAuthJWT`로 일관되게 나오게 한다.
+  토큰 없는 문서를 섞으면 위 제약 때문에 `security`가 읽는 순서에 따라 생기거나 사라진다.
+- 비로그인 조회는 같은 클래스에서 `document(...)` 없이 실제 요청으로 확인한다.
+- 엔드포인트 `description`에 인증이 선택이라는 사실과 명세의 `security`가 생성기 제약이라는 사실,
+  토큰 없는 요청 예시를 적는다. Swagger UI에서는 Authorize를 비운 채 호출하면 비로그인 조회다.
+
+#### 알려진 제약: multipart 요청 본문은 명세에 남지 않는다
+
+`POST /feeds`, `PUT /feeds/{feedId}`처럼 `@RequestPart` JSON 파트와 파일 파트로 이루어진 multipart 요청은
+생성 명세에 `requestBody`가 없다. REST Docs는 multipart 파트를 요청 본문이 아니라 `parts`로 따로 담고,
+restdocs-api-spec의 `ResourceSnippet`은 요청 본문(`content`)이 비어 있으면 `contentType`과 `requestFields`를
+기록하지 않으며 파트를 다루는 입구도 없다. 생성기는 `contentType`이 없는 문서에서 `requestBody`를 만들지 않는다.
+
+- 문서 유틸이나 빌드 로직을 확장해 multipart 스키마를 만들지 않고, 생성 명세를 후처리하지도 않는다.
+- 엔드포인트 `description`에 파트 이름, 각 파트의 Content-Type, 필드별 필수·생략·`null` 계약을 적고,
+  복사해 쓸 수 있는 `curl -F` 예시를 둔다. 예시에는 실제 토큰·비밀값을 쓰지 않고 `{baseUrl}`, `{accessToken}` 같은
+  placeholder를 쓴다.
+- Swagger UI의 Try it out으로는 요청 본문을 보낼 수 없다는 사실도 `description`에 적는다.
+- 파트 이름과 생략·`null` 계약은 같은 문서 테스트 클래스에서 실제 multipart 요청으로 단언한다.
+
+#### 알려진 제약: 하위 필드가 있는 객체에는 nullable을 표시할 수 없다
+
+`GET /feeds/{feedId}`의 `collection`, `GET /feeds`·`GET /users/{userId}/feeds`·`GET /novels/{novelId}/feeds` 카드의
+`collection`은 연결이 없으면 `null`이다. 그런데 생성 명세의 이 객체 스키마에는 `nullable: true`가 없다.
+
+restdocs-api-spec 0.20.2의 `JsonSchemaFromFieldDescriptorsGenerator`는 하위 필드가 있는 경로를
+`processRemainingSegments`에서 `ObjectSchema.builder().title(...).description(...)`으로만 만들고,
+그 경로 서술의 `optional()`이나 타입을 보지 않는다. `optional()`을 `nullable: true`로 바꾸는 `checkNullable`은
+하위 필드가 없는 말단 필드(`handleEndOfPath`)에만 적용된다. 같은 경로를 `NULL` 타입으로 한 번 더 서술해 `oneOf`를 만드는
+병합(`reduceFieldDescriptors`)도 말단 필드에서만 효과가 있다. 공개 API(`ResourceSnippetParameters`, 필드 속성)에는
+이를 바꿀 입구가 없다.
+
+- 하위 필드 서술을 지우거나 타입을 `VARIES`로 바꿔 빈 객체 스키마로 만드는 우회는 하지 않는다. 그러면 `nullable`보다 중요한 구조 정보가 사라진다.
+- 생성 명세를 후처리하지 않는다.
+- 객체 필드 서술과 엔드포인트 `description`에 `null`이 될 수 있다는 사실을 적고, `null` 응답 예시를 함께 문서화한다.
+- 하위 말단 필드는 `optional()`로 `nullable: true`가 정상 생성된다.
+
+#### 배열 최대 개수(maxItems)는 validationConstraints의 Size 제약으로 남긴다
+
+생성기는 필드 속성 `validationConstraints`의 Size 제약에서 `minItems`/`maxItems`를 만든다(`ConstraintResolver.maybeMaxSizeArray`).
+제약 이름은 `javax.validation.constraints.Size`만 인식하므로 `ConstrainedFields`가 Jakarta 애너테이션에서 읽어 오는
+`jakarta.validation.constraints.Size`로는 생성되지 않는다. 응답 배열의 최대 개수는 응답 DTO에 검증 애너테이션을 붙이지 않고,
+문서 테스트에서 `key("validationConstraints").value(List.of(new Constraint("javax.validation.constraints.Size", Map.of("max", n))))`로
+문서 메타데이터에만 남긴다(`GetFeedDocsTest`의 `collection.novelImages`).
+
 ### 개발 중 Access Token을 얻는 흐름
 
 소셜 로그인만으로는 로컬에서 Access Token을 얻기 어렵다. Deprecated `POST /users/login`을
