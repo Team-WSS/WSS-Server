@@ -44,7 +44,8 @@ public record UserFeedInfoRow(
                 userNovelRating,
                 thumbnailUrl,
                 toInteger(imageCount),
-                feedWriterNovelRating
+                feedWriterNovelRating,
+                null
         );
     }
 

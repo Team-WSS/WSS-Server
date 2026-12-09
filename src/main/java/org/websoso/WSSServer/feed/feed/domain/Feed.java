@@ -46,6 +46,14 @@ public class Feed {
     @Column
     private Long novelId;
 
+    /**
+     * 연결한 컬렉션 식별자. 컬렉션 콘텐츠를 복사해 두지 않고 식별자만 남긴다.
+     * 컬렉션이 삭제돼도 피드는 남아야 하므로 컬렉션 삭제를 막는 외래 키를 두지 않는다.
+     * 값이 있는데 컬렉션이 없으면 미연결이 아니라 "한때 연결했던 컬렉션"이다.
+     */
+    @Column
+    private Long collectionId;
+
     @Column(nullable = false)
     private Boolean isSpoiler;
 
@@ -76,9 +84,11 @@ public class Feed {
     @OneToMany(mappedBy = "feed", cascade = ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private List<ReportedFeed> reportedFeeds = new ArrayList<>();
 
-    private Feed(String feedContent, Long novelId, Boolean isSpoiler, Boolean isPublic, User user, List<FeedImage> images) {
+    private Feed(String feedContent, Long novelId, Long collectionId, Boolean isSpoiler, Boolean isPublic, User user,
+                 List<FeedImage> images) {
         this.feedContent = feedContent;
         this.novelId = novelId;
+        this.collectionId = collectionId;
         this.isSpoiler = isSpoiler;
         this.isPublic = isPublic;
         this.user = user;
@@ -88,14 +98,21 @@ public class Feed {
     }
 
     public static Feed create(String feedContent, Long novelId, Boolean isSpoiler, Boolean isPublic, User user, List<FeedImage> images) {
-        return new Feed(feedContent, novelId, isSpoiler, isPublic, user, images);
+        return create(feedContent, novelId, null, isSpoiler, isPublic, user, images);
     }
 
-    public void updateFeed(String feedContent, Boolean isSpoiler, Boolean isPublic, Long novelId, List<FeedImage> images) {
+    public static Feed create(String feedContent, Long novelId, Long collectionId, Boolean isSpoiler, Boolean isPublic,
+                              User user, List<FeedImage> images) {
+        return new Feed(feedContent, novelId, collectionId, isSpoiler, isPublic, user, images);
+    }
+
+    public void updateFeed(String feedContent, Boolean isSpoiler, Boolean isPublic, Long novelId, Long collectionId,
+                           List<FeedImage> images) {
         this.feedContent = feedContent;
         this.isSpoiler = isSpoiler;
         this.isPublic = isPublic;
         this.novelId = novelId;
+        this.collectionId = collectionId;
         this.images.clear();
         this.images.addAll(images);
         this.modifiedDate = LocalDateTime.now();
@@ -103,6 +120,14 @@ public class Feed {
 
     public boolean isNovelChanged(Long novelId) {
         return !Objects.equals(this.novelId, novelId);
+    }
+
+    /**
+     * 같은 컬렉션을 그대로 유지하는 수정은 연결 변경이 아니다. 연결 이후 컬렉션이 비공개·삭제되거나
+     * 차단 관계가 생겨도 본문은 계속 수정할 수 있어야 하므로, 이 경우에는 연결 검증을 다시 하지 않는다.
+     */
+    public boolean isCollectionChanged(Long collectionId) {
+        return !Objects.equals(this.collectionId, collectionId);
     }
 
     public void hideFeed() {
