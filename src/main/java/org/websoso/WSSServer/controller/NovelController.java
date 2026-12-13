@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.websoso.WSSServer.application.SearchNovelApplication;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.dto.novel.AutocompleteKeywordsResponse;
 import org.websoso.WSSServer.dto.novel.FilteredNovelsResponse;
 import org.websoso.WSSServer.dto.novel.SearchedNovelsResponse;
@@ -37,6 +38,7 @@ public class NovelController {
      * @param page               페이지 네이션 페이지
      * @param size               페이지 네이션 사이즈
      * @param recordRecentSearch 이번 조회를 최근 검색어로 저장할지 여부. 생략하면 기존 동작대로 저장한다.
+     * @param contentTypes       조회할 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
      * @return SearchedNovelsResponse
      */
     @GetMapping
@@ -45,24 +47,30 @@ public class NovelController {
                                                                @RequestParam int page,
                                                                @RequestParam int size,
                                                                @RequestParam(required = false, defaultValue = "true")
-                                                               boolean recordRecentSearch) {
+                                                               boolean recordRecentSearch,
+                                                               @RequestParam(required = false)
+                                                               List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.searchNovels(user, query, page, size, recordRecentSearch));
+                .body(searchNovelApplication.searchNovels(user, query, page, size, recordRecentSearch,
+                        contentTypes));
     }
 
     /**
      * 검색어를 사용해서 소설을 찾는다.
      *
-     * @param query 검색할 작품명
+     * @param query        검색할 작품명
+     * @param contentTypes 조회할 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
      * @return SearchedNovelsResponse
      */
     @GetMapping("/autocomplete")
     public ResponseEntity<AutocompleteKeywordsResponse> autocomplete(@RequestParam String query,
-                                                                     @RequestParam(defaultValue = "10") int size) {
+                                                                     @RequestParam(defaultValue = "10") int size,
+                                                                     @RequestParam(required = false)
+                                                                     List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.autocompleteKeywords(query, size));
+                .body(searchNovelApplication.autocompleteKeywords(query, size, contentTypes));
     }
 
     /**
@@ -71,9 +79,10 @@ public class NovelController {
      * @param genres      장르 리스트
      * @param isCompleted 완결 여부
      * @param novelRating 소설 평점
-     * @param keywordIds  키워드 리스트
-     * @param page        페이지
-     * @param size        사이즈
+     * @param keywordIds   키워드 리스트
+     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param page         페이지
+     * @param size         사이즈
      * @return FilteredNovelsGetResponse
      */
     @GetMapping("/filtered")
@@ -86,12 +95,13 @@ public class NovelController {
             @RequestParam(required = false, defaultValue = "5.0") Float novelRatingEnd,
             @RequestParam(required = false) List<Integer> keywordIds,
             @RequestParam(required = false) List<String> platformNames,
+            @RequestParam(required = false) List<ContentType> contentTypes,
             @RequestParam int page,
             @RequestParam int size) {
         return ResponseEntity
                 .status(OK)
                 .body(searchNovelApplication.getFilteredNovels(genres, keywordIds, isCompleted, novelRating,
-                        novelRatingStart, novelRatingEnd, platformNames, page, size));
+                        novelRatingStart, novelRatingEnd, platformNames, contentTypes, page, size));
     }
 
     /**

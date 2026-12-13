@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.websoso.WSSServer.domain.common.ContentType.NOVEL;
+import static org.websoso.WSSServer.domain.common.ContentType.WEBTOON;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.websoso.WSSServer.domain.Genre;
 import org.websoso.WSSServer.domain.GenrePreference;
 import org.websoso.WSSServer.dto.novel.NovelGetResponseBasic;
+import org.websoso.WSSServer.dto.novel.NovelSummaryResponse;
 import org.websoso.WSSServer.dto.novel.SearchedNovelsResponse;
 import org.websoso.WSSServer.dto.userNovel.TasteNovelGetResponse;
 import org.websoso.WSSServer.dto.userNovel.TasteNovelsGetResponse;
@@ -177,7 +180,7 @@ class SearchNovelApplicationTest {
             givenLoginUser();
             givenSearchResult();
 
-            searchNovelApplication.searchNovels(user, QUERY, 0, 10, true);
+            searchNovelApplication.searchNovels(user, QUERY, 0, 10, true, null);
 
             then(eventPublisher).should().publishEvent(new NovelSearchedEvent(USER_ID, SANITIZED_QUERY));
         }
@@ -189,7 +192,7 @@ class SearchNovelApplicationTest {
             givenLoginUser();
             givenEmptySearchResult();
 
-            searchNovelApplication.searchNovels(user, QUERY, 0, 10, true);
+            searchNovelApplication.searchNovels(user, QUERY, 0, 10, true, null);
 
             then(eventPublisher).should().publishEvent(new NovelSearchedEvent(USER_ID, SANITIZED_QUERY));
         }
@@ -199,7 +202,7 @@ class SearchNovelApplicationTest {
         void doesNotPublishNovelSearchedEventWhenRecordRecentSearchIsFalse() {
             givenSearchResult();
 
-            searchNovelApplication.searchNovels(user, QUERY, 0, 10, false);
+            searchNovelApplication.searchNovels(user, QUERY, 0, 10, false, null);
 
             then(eventPublisher).should(never()).publishEvent(any());
         }
@@ -210,7 +213,7 @@ class SearchNovelApplicationTest {
         void returnsSameSearchResultWhenRecordRecentSearchIsFalse() {
             givenSearchResult();
 
-            SearchedNovelsResponse response = searchNovelApplication.searchNovels(user, QUERY, 0, 10, false);
+            SearchedNovelsResponse response = searchNovelApplication.searchNovels(user, QUERY, 0, 10, false, null);
 
             assertThat(response.resultCount()).isEqualTo(1L);
             assertThat(response.isLoadable()).isFalse();
@@ -223,7 +226,7 @@ class SearchNovelApplicationTest {
         void doesNotPublishNovelSearchedEventForAnonymousUser() {
             givenSearchResult();
 
-            searchNovelApplication.searchNovels(null, QUERY, 0, 10, true);
+            searchNovelApplication.searchNovels(null, QUERY, 0, 10, true, null);
 
             then(eventPublisher).should(never()).publishEvent(any());
         }
@@ -231,7 +234,7 @@ class SearchNovelApplicationTest {
         @DisplayName("정규화 후 빈 검색어는 저장을 요청해도 저장 이벤트를 발행하지 않는다")
         @Test
         void doesNotPublishNovelSearchedEventForBlankQuery() {
-            searchNovelApplication.searchNovels(user, "   !!!   ", 0, 10, true);
+            searchNovelApplication.searchNovels(user, "   !!!   ", 0, 10, true, null);
 
             then(eventPublisher).should(never()).publishEvent(any());
         }
@@ -257,8 +260,24 @@ class SearchNovelApplicationTest {
             givenSearchPage(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
         }
 
+        // 기존 앱은 작품 유형을 보내지 않으므로 소설만 검색해야 한다.
         private void givenSearchPage(Page<Novel> page) {
-            given(novelService.searchNovels(PageRequest.of(0, 10), SANITIZED_QUERY)).willReturn(page);
+            given(novelService.searchNovels(PageRequest.of(0, 10), SANITIZED_QUERY, List.of(NOVEL))).willReturn(page);
         }
+    }
+
+    @DisplayName("웹툰을 요청하면 요청한 작품 유형으로 검색하고 결과에 작품 유형을 담는다")
+    @Test
+    void searchesRequestedContentTypes() {
+        given(novel.getNovelId()).willReturn(1L);
+        given(novel.getContentType()).willReturn(WEBTOON);
+        given(libraryService.getInterestCountsByNovelIds(List.of(1L))).willReturn(Map.of());
+        given(novelService.searchNovels(PageRequest.of(0, 10), "재혼황후", List.of(NOVEL, WEBTOON)))
+                .willReturn(new PageImpl<>(List.of(novel), PageRequest.of(0, 10), 1));
+
+        SearchedNovelsResponse response = searchNovelApplication.searchNovels(
+                null, "재혼 황후", 0, 10, false, List.of(NOVEL, WEBTOON, NOVEL));
+
+        assertThat(response.novels()).extracting(NovelSummaryResponse::contentType).containsExactly(WEBTOON);
     }
 }

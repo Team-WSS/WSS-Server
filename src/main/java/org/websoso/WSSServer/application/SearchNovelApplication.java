@@ -29,6 +29,7 @@ import org.websoso.WSSServer.library.service.AttractivePointService;
 import org.websoso.WSSServer.library.service.KeywordService;
 import org.websoso.WSSServer.user.repository.AvatarProfileRepository;
 import org.websoso.WSSServer.user.domain.User;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.domain.common.GenreName;
 import org.websoso.WSSServer.dto.novel.NovelGetResponseBasic;
 import org.websoso.WSSServer.dto.novel.NovelGetResponseInfoTab;
@@ -75,11 +76,12 @@ public class SearchNovelApplication {
      * @param page               페이지 네이션 페이지
      * @param size               페이지 네이션 사이즈
      * @param recordRecentSearch 이번 조회를 최근 검색어로 저장할지 여부
+     * @param contentTypes       조회할 작품 유형 (없으면 소설만)
      * @return SearchedNovelsGetResponse
      */
     @Transactional(readOnly = true)
     public SearchedNovelsResponse searchNovels(User user, String query, int page, int size,
-                                               boolean recordRecentSearch) {
+                                               boolean recordRecentSearch, List<ContentType> contentTypes) {
         PageRequest pageRequest = PageRequest.of(page, size);
         String searchQuery = sanitizeQuery(query);
 
@@ -87,7 +89,8 @@ public class SearchNovelApplication {
             return SearchedNovelsResponse.empty();
         }
 
-        Page<Novel> novels = novelService.searchNovels(pageRequest, searchQuery);
+        Page<Novel> novels = novelService.searchNovels(pageRequest, searchQuery,
+                ContentType.orNovelOnly(contentTypes));
 
         List<NovelSummaryResponse> novelGetResponsePreviews = convertToNovelSummaries(novels.getContent());
 
@@ -99,21 +102,29 @@ public class SearchNovelApplication {
         return SearchedNovelsResponse.of(novelGetResponsePreviews, novels.getTotalElements(), novels.hasNext());
     }
 
+    // 상세 탐색 조건으로 작품을 조회한다. 작품 유형을 보내지 않으면 소설만 조회한다.
     //TODO: 추후 novelRating 제거
     @Transactional(readOnly = true)
-    public FilteredNovelsResponse getFilteredNovels(List<String> genreNames, List<Integer> keywordIds, Boolean isCompleted, Float novelRating, Float novelRatingStart, Float novelRatingEnd, List<String> platformNames, int page, int size) {
+    public FilteredNovelsResponse getFilteredNovels(List<String> genreNames, List<Integer> keywordIds, Boolean isCompleted,
+                                                    Float novelRating, Float novelRatingStart, Float novelRatingEnd,
+                                                    List<String> platformNames, List<ContentType> contentTypes,
+                                                    int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size);
 
         List<Genre> genres = genreService.getGenresOrException(genreNames);
 
         List<Keyword> keywords = keywordService.getKeywordsOrException(keywordIds);
 
+        List<ContentType> requestedContentTypes = ContentType.orNovelOnly(contentTypes);
+
         Page<Novel> novels;
 
         if (novelRating == null) {
-            novels = novelService.findFilteredNovels(pageRequest, genres, keywords, isCompleted, novelRatingStart, novelRatingEnd, platformNames);
+            novels = novelService.findFilteredNovels(pageRequest, genres, keywords, isCompleted, novelRatingStart,
+                    novelRatingEnd, platformNames, requestedContentTypes);
         } else {
-            novels = novelService.findFilteredNovels(pageRequest, genres, keywords, isCompleted, novelRating, novelRatingEnd, platformNames);
+            novels = novelService.findFilteredNovels(pageRequest, genres, keywords, isCompleted, novelRating,
+                    novelRatingEnd, platformNames, requestedContentTypes);
         }
 
         List<NovelSummaryResponse> novelGetResponsePreviews = convertToNovelSummaries(novels.getContent());
@@ -211,8 +222,11 @@ public class SearchNovelApplication {
     }
 
     @Transactional(readOnly = true)
-    public AutocompleteKeywordsResponse autocompleteKeywords(String searchQuery, int size) {
-        List<String> autocompleteKeywords = novelService.getAutocompleteNovels(searchQuery, size)
+    // 검색어 자동완성 제목을 조회한다. 작품 유형을 보내지 않으면 소설 제목만 조회한다.
+    public AutocompleteKeywordsResponse autocompleteKeywords(String searchQuery, int size,
+                                                             List<ContentType> contentTypes) {
+        List<String> autocompleteKeywords = novelService.getAutocompleteNovels(searchQuery, size,
+                        ContentType.orNovelOnly(contentTypes))
                 .stream()
                 .map(Novel::getTitle)
                 .toList();
