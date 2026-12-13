@@ -39,10 +39,11 @@ public interface UserNovelCustomRepository {
     List<UserNovel> findFilteredUserNovelsV2(Long userId, Boolean isInterest, List<String> readStatuses,
                                              List<String> genres, Boolean isCompleted, Float ratingMin,
                                              Float ratingMax, Boolean unratedOnly, List<String> attractivePoints,
-                                             List<String> keywords, UserNovelCursor cursor, int size,
-                                             UserNovelSortType sortType);
+                                             List<String> keywords, List<ContentType> contentTypes,
+                                             UserNovelCursor cursor, int size, UserNovelSortType sortType);
 
     Long countByUserIdAndFiltersV2(Long userId, Boolean isInterest, List<String> readStatuses, List<String> genres,
                                    Boolean isCompleted, Float ratingMin, Float ratingMax, Boolean unratedOnly,
-                                   List<String> attractivePoints, List<String> keywords);
+                                   List<String> attractivePoints, List<String> keywords,
+                                   List<ContentType> contentTypes);
 }

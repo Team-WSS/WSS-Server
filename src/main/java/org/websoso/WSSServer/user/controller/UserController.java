@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.websoso.WSSServer.user.domain.User;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.domain.common.SortCriteria;
 import org.websoso.WSSServer.dto.keyword.KeywordPopularGetResponse;
 import org.websoso.WSSServer.dto.user.PushSettingGetResponse;
@@ -170,6 +171,9 @@ public class UserController {
                         lastUserNovelId, size, sortCriteria, updatedSince));
     }
 
+    /**
+     * 서재 V2 조회 API. contentTypes(NOVEL, WEBTOON)로 작품 유형을 거르며, 생략하면 모든 유형을 조회한다.
+     */
     @GetMapping("/{userId}/novels/v2")
     public ResponseEntity<UserNovelsV2GetResponse> getUserNovelsAndNovelsV2(
             @AuthenticationPrincipal User visitor,
@@ -185,12 +189,13 @@ public class UserController {
             @RequestParam(value = "ratingMax", required = false) Float ratingMax,
             @RequestParam(value = "unratedOnly", required = false) Boolean unratedOnly,
             @RequestParam(value = "attractivePoints", required = false) List<String> attractivePoints,
-            @RequestParam(value = "keywords", required = false) List<String> keywords) {
+            @RequestParam(value = "keywords", required = false) List<String> keywords,
+            @RequestParam(value = "contentTypes", required = false) List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
                 .body(userNovelService.getUserNovelsAndNovelsV2(visitor, userId, cursor, size, sortType, isInterest,
                         readStatuses, genres, isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints,
-                        keywords));
+                        keywords, contentTypes));
     }
 
     @GetMapping("/{userId}/novels/keywords")

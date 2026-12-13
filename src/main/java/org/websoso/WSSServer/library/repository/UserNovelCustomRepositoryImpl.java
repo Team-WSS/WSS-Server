@@ -217,12 +217,14 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
         return queryBuilder.fetchOne();
     }
 
+    // 서재 V2 필터(작품 유형 포함)·정렬·커서 조건으로 사용자의 서재 작품을 조회한다.
     @Override
     public List<UserNovel> findFilteredUserNovelsV2(Long userId, Boolean isInterest, List<String> readStatuses,
                                                     List<String> genres, Boolean isCompleted, Float ratingMin,
                                                     Float ratingMax, Boolean unratedOnly,
                                                     List<String> attractivePoints, List<String> keywords,
-                                                    UserNovelCursor cursor, int size, UserNovelSortType sortType) {
+                                                    List<ContentType> contentTypes, UserNovelCursor cursor, int size,
+                                                    UserNovelSortType sortType) {
         JPAQuery<UserNovel> queryBuilder = jpaQueryFactory
                 .selectFrom(userNovel)
                 .distinct()
@@ -231,7 +233,7 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
                 .where(userNovel.user.userId.eq(userId));
 
         applyFiltersV2(queryBuilder, isInterest, readStatuses, genres, isCompleted, ratingMin, ratingMax,
-                unratedOnly, attractivePoints, keywords);
+                unratedOnly, attractivePoints, keywords, contentTypes);
 
         queryBuilder.where(cursorCondition(cursor, sortType));
         queryBuilder.orderBy(sortType.orderSpecifiers().toArray(OrderSpecifier[]::new));
@@ -239,10 +241,12 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
         return queryBuilder.limit(size).fetch();
     }
 
+    // 서재 V2 필터(작품 유형 포함)에 맞는 사용자의 서재 작품 수를 센다.
     @Override
     public Long countByUserIdAndFiltersV2(Long userId, Boolean isInterest, List<String> readStatuses,
                                           List<String> genres, Boolean isCompleted, Float ratingMin, Float ratingMax,
-                                          Boolean unratedOnly, List<String> attractivePoints, List<String> keywords) {
+                                          Boolean unratedOnly, List<String> attractivePoints, List<String> keywords,
+                                          List<ContentType> contentTypes) {
         JPAQuery<Long> queryBuilder = jpaQueryFactory
                 .select(userNovel.countDistinct())
                 .from(userNovel)
@@ -250,7 +254,7 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
                 .where(userNovel.user.userId.eq(userId));
 
         applyFiltersV2(queryBuilder, isInterest, readStatuses, genres, isCompleted, ratingMin, ratingMax,
-                unratedOnly, attractivePoints, keywords);
+                unratedOnly, attractivePoints, keywords, contentTypes);
 
         return queryBuilder.fetchOne();
     }
@@ -284,11 +288,16 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
                 .ifPresent(ts -> queryBuilder.where(userNovel.modifiedDate.gt(ts)));
     }
 
-    // 전달받은 QueryDSL 쿼리 객체에 필터 조건을 누적해서 적용한다.
+    // 전달받은 QueryDSL 쿼리 객체에 필터 조건을 누적해서 적용한다. 작품 유형이 비어 있으면 모든 유형을 조회한다.
     private <T> void applyFiltersV2(JPAQuery<T> queryBuilder, Boolean isInterest, List<String> readStatuses,
                                     List<String> genres, Boolean isCompleted, Float ratingMin, Float ratingMax,
-                                    Boolean unratedOnly, List<String> attractivePoints, List<String> keywords) {
+                                    Boolean unratedOnly, List<String> attractivePoints, List<String> keywords,
+                                    List<ContentType> contentTypes) {
         applyFilters(queryBuilder, isInterest, readStatuses, attractivePoints, null, null, null);
+
+        Optional.ofNullable(contentTypes)
+                .filter(list -> !list.isEmpty())
+                .ifPresent(types -> queryBuilder.where(novel.contentType.in(types)));
 
         Optional.ofNullable(genres)
                 .filter(list -> !list.isEmpty())

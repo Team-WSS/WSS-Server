@@ -22,6 +22,7 @@ import org.websoso.WSSServer.user.domain.User;
 import org.websoso.WSSServer.library.domain.UserNovel;
 import org.websoso.WSSServer.library.domain.UserNovelAttractivePoint;
 import org.websoso.WSSServer.library.domain.UserNovelKeyword;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.domain.common.Gender;
 import org.websoso.WSSServer.domain.common.SortCriteria;
 import org.websoso.WSSServer.domain.common.UserNovelSortType;
@@ -102,13 +103,14 @@ public class UserNovelService {
         return new UserNovelAndNovelsGetResponse(totalCount, isLoadable, userNovelAndNovelGetResponses);
     }
 
+    // 서재 V2 필터·정렬·커서로 사용자의 서재를 조회한다. 작품 유형을 보내지 않으면 모든 유형을 조회한다.
     @Transactional(readOnly = true)
     public UserNovelsV2GetResponse getUserNovelsAndNovelsV2(User visitor, Long ownerId, String cursor, int size,
                                                             String sortType, Boolean isInterest,
                                                             List<String> readStatuses, List<String> genres,
                                                             Boolean isCompleted, Float ratingMin, Float ratingMax,
                                                             Boolean unratedOnly, List<String> attractivePoints,
-                                                            List<String> keywords) {
+                                                            List<String> keywords, List<ContentType> contentTypes) {
         User owner = userService.getUserOrException(ownerId);
         Long visitorId = visitor == null ? null : visitor.getUserId();
         userService.validateProfileAccessible(owner, visitorId);
@@ -120,7 +122,7 @@ public class UserNovelService {
         int requestSize = Math.max(size, 0);
         List<UserNovel> fetchedUserNovels = userNovelRepository.findFilteredUserNovelsV2(ownerId, isInterest,
                 readStatuses, genres, isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords,
-                userNovelCursor, requestSize + 1, userNovelSortType);
+                contentTypes, userNovelCursor, requestSize + 1, userNovelSortType);
 
         boolean isLoadable = requestSize > 0 && fetchedUserNovels.size() > requestSize;
         List<UserNovel> userNovels = requestSize == 0
@@ -130,7 +132,7 @@ public class UserNovelService {
                         : fetchedUserNovels;
 
         Long totalCount = userNovelRepository.countByUserIdAndFiltersV2(ownerId, isInterest, readStatuses, genres,
-                isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords);
+                isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords, contentTypes);
 
         List<UserNovelAndNovelGetResponse> userNovelAndNovelGetResponses = buildUserNovelAndNovelGetResponses(
                 userNovels, ownerId, isOwner);
