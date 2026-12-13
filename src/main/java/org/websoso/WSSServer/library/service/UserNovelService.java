@@ -59,6 +59,7 @@ public class UserNovelService {
     private final CursorCodec cursorCodec;
     private final UserNovelKeywordRepository userNovelKeywordRepository;
 
+    // TODO: 성별 우선순위 장르 목록과 앱 지원 장르 판단은 Genre 도메인의 일급 함수로 이전한다 (#664 리뷰).
     private static final List<String> priorityGenreNamesOfMale = List.of(
             "fantasy", "modernFantasy", "wuxia", "drama", "mystery", "lightNovel", "romance", "romanceFantasy", "BL"
     );
