@@ -59,6 +59,7 @@ public class UserNovelService {
     private final CursorCodec cursorCodec;
     private final UserNovelKeywordRepository userNovelKeywordRepository;
 
+    // TODO: 성별 우선순위 장르 목록과 앱 지원 장르 판단은 Genre 도메인의 일급 함수로 이전한다 (#664 리뷰).
     private static final List<String> priorityGenreNamesOfMale = List.of(
             "fantasy", "modernFantasy", "wuxia", "drama", "mystery", "lightNovel", "romance", "romanceFantasy", "BL"
     );
@@ -238,7 +239,9 @@ public class UserNovelService {
         userService.validateProfileAccessible(owner, visitorId);
 
         //TODO genreMap은 Genre의 변화가 없다면 매번 repository에서 가져올 필요가 없음 -> 캐싱하여 사용하도록 리팩터링
-        List<Genre> allGenres = genreRepository.findAll();
+        List<Genre> allGenres = genreRepository.findAll().stream()
+                .filter(UserNovelService::isAppSupportedGenre)
+                .toList();
 
         Map<Genre, Long> myGenreCountMap = userNovelRepository.findUserNovelByUser(owner)
                 .stream()
@@ -246,6 +249,7 @@ public class UserNovelService {
                 .map(Novel::getNovelGenres)
                 .flatMap(List::stream)
                 .map(NovelGenre::getGenre)
+                .filter(UserNovelService::isAppSupportedGenre)
                 .collect(Collectors.groupingBy(genre -> genre, Collectors.counting()));
 
         allGenres.forEach(genre -> myGenreCountMap.putIfAbsent(genre, 0L));
@@ -265,6 +269,15 @@ public class UserNovelService {
     private static boolean isOwner(User visitor, Long ownerId) {
         //TODO 현재는 비로그인 회원인 경우
         return visitor != null && visitor.getUserId().equals(ownerId);
+    }
+
+    /**
+     * 출시된 앱이 아는 기존 소설 장르(성별 우선순위 목록의 9개)인지 확인한다.
+     * TODO: 출시된 iOS는 모르는 장르명을 받으면 마이페이지 전체가 실패하므로 신규 장르(액션·일상·개그·스포츠·GL)를
+     *  선호 장르 응답에서 제외한다. 앱이 신규 장르를 지원하면 이 제한을 해제한다 (#662).
+     */
+    private static boolean isAppSupportedGenre(Genre genre) {
+        return priorityGenreNamesOfFemale.contains(genre.getGenreName());
     }
 
     private List<Genre> getPriorityOrderByGender(Gender gender, List<Genre> allGenres) {
