@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.websoso.WSSServer.application.SearchNovelApplication;
-import org.websoso.WSSServer.domain.common.ContentType;
+import org.websoso.WSSServer.domain.common.ContentTypeFilter;
 import org.websoso.WSSServer.dto.novel.AutocompleteKeywordsResponse;
 import org.websoso.WSSServer.dto.novel.FilteredNovelsResponse;
 import org.websoso.WSSServer.dto.novel.SearchedNovelsResponse;
@@ -38,7 +38,7 @@ public class NovelController {
      * @param page               페이지 네이션 페이지
      * @param size               페이지 네이션 사이즈
      * @param recordRecentSearch 이번 조회를 최근 검색어로 저장할지 여부. 생략하면 기존 동작대로 저장한다.
-     * @param contentTypes       조회할 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param contentType  작품 유형(NOVEL, WEBTOON, ALL). 생략하면 소설만 조회한다.
      * @return SearchedNovelsResponse
      */
     @GetMapping
@@ -49,28 +49,29 @@ public class NovelController {
                                                                @RequestParam(required = false, defaultValue = "true")
                                                                boolean recordRecentSearch,
                                                                @RequestParam(required = false)
-                                                               List<ContentType> contentTypes) {
+                                                               ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
                 .body(searchNovelApplication.searchNovels(user, query, page, size, recordRecentSearch,
-                        contentTypes));
+                        ContentTypeFilter.toContentTypes(contentType)));
     }
 
     /**
      * 검색어를 사용해서 소설을 찾는다.
      *
      * @param query        검색할 작품명
-     * @param contentTypes 조회할 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param contentType  작품 유형(NOVEL, WEBTOON, ALL). 생략하면 소설만 조회한다.
      * @return SearchedNovelsResponse
      */
     @GetMapping("/autocomplete")
     public ResponseEntity<AutocompleteKeywordsResponse> autocomplete(@RequestParam String query,
                                                                      @RequestParam(defaultValue = "10") int size,
                                                                      @RequestParam(required = false)
-                                                                     List<ContentType> contentTypes) {
+                                                                     ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.autocompleteKeywords(query, size, contentTypes));
+                .body(searchNovelApplication.autocompleteKeywords(query, size,
+                        ContentTypeFilter.toContentTypes(contentType)));
     }
 
     /**
@@ -80,7 +81,7 @@ public class NovelController {
      * @param isCompleted 완결 여부
      * @param novelRating 소설 평점
      * @param keywordIds   키워드 리스트
-     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param contentType  작품 유형(NOVEL, WEBTOON, ALL). 생략하면 소설만 조회한다.
      * @param page         페이지
      * @param size         사이즈
      * @return FilteredNovelsGetResponse
@@ -95,13 +96,13 @@ public class NovelController {
             @RequestParam(required = false, defaultValue = "5.0") Float novelRatingEnd,
             @RequestParam(required = false) List<Integer> keywordIds,
             @RequestParam(required = false) List<String> platformNames,
-            @RequestParam(required = false) List<ContentType> contentTypes,
+            @RequestParam(required = false) ContentTypeFilter contentType,
             @RequestParam int page,
             @RequestParam int size) {
         return ResponseEntity
                 .status(OK)
                 .body(searchNovelApplication.getFilteredNovels(genres, keywordIds, isCompleted, novelRating,
-                        novelRatingStart, novelRatingEnd, platformNames, contentTypes, page, size));
+                        novelRatingStart, novelRatingEnd, platformNames, ContentTypeFilter.toContentTypes(contentType), page, size));
     }
 
     /**
@@ -136,34 +137,35 @@ public class NovelController {
      * 인기있는 소설 조회 API (오늘의 발견)
      *
      * @param user         로그인 유저 객체
-     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param contentType  작품 유형(NOVEL, WEBTOON, ALL). 생략하면 소설만 조회한다.
      * @return PopularNovelsGetResponse
      */
     @GetMapping("/popular")
     public ResponseEntity<PopularNovelsGetResponse> getTodayPopularNovels(@AuthenticationPrincipal User user,
                                                                           @RequestParam(required = false, defaultValue = "2") Integer keywordSize,
                                                                           @RequestParam(required = false)
-                                                                          List<ContentType> contentTypes) {
+                                                                          ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.getTodayPopularNovels(user, keywordSize, contentTypes));
+                .body(searchNovelApplication.getTodayPopularNovels(user, keywordSize,
+                        ContentTypeFilter.toContentTypes(contentType)));
     }
 
     /**
      * 취향에 해당하는 작품 조회 API (취향 추천 작품 조회)
      *
      * @param user         로그인 유저 객체
-     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
+     * @param contentType  작품 유형(NOVEL, WEBTOON, ALL). 생략하면 소설만 조회한다.
      * @return TasteNovelsGetResponse
      */
     @GetMapping("/taste")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TasteNovelsGetResponse> getTasteNovels(@AuthenticationPrincipal User user,
                                                                  @RequestParam(required = false)
-                                                                 List<ContentType> contentTypes) {
+                                                                 ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.getTasteNovels(user, contentTypes));
+                .body(searchNovelApplication.getTasteNovels(user, ContentTypeFilter.toContentTypes(contentType)));
     }
 
 }

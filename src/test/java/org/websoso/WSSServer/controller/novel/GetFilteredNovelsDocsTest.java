@@ -72,7 +72,7 @@ class GetFilteredNovelsDocsTest {
     void documentFilteredNovels() throws Exception {
         mockMvc.perform(get("/novels/filtered")
                         .queryParam("genres", "action")
-                        .queryParam("contentTypes", "WEBTOON")
+                        .queryParam("contentType", "WEBTOON")
                         .queryParam("page", "0")
                         .queryParam("size", "20")
                         .with(accessToken(USER_ID)))
@@ -84,8 +84,8 @@ class GetFilteredNovelsDocsTest {
                                 .tag("Novel")
                                 .summary("상세 탐색")
                                 .description("장르·연재 상태·별점·키워드·판매처·작품 유형으로 작품을 인기순으로 찾습니다."
-                                        + " contentTypes를 생략하면 웹툰을 모르는 기존 앱을 위해 소설만 조회합니다."
-                                        + " 작품 유형을 고르지 않은 상태에서 전체를 보여주려면 NOVEL,WEBTOON을 보냅니다.")
+                                        + " contentType을 생략하면 웹툰을 모르는 기존 앱을 위해 소설만 조회합니다."
+                                        + " 작품 유형을 고르지 않은 상태에서 전체를 보여주려면 ALL을 보냅니다.")
                                 .queryParameters(
                                         parameterWithName("genres").optional().type(SimpleType.STRING)
                                                 .description("장르 이름(genreName). 여러 개는 쉼표로 구분한다."),
@@ -101,8 +101,8 @@ class GetFilteredNovelsDocsTest {
                                                 .description("키워드 ID. 여러 개는 쉼표로 구분한다."),
                                         parameterWithName("platformNames").optional().type(SimpleType.STRING)
                                                 .description("판매처 이름. 여러 개는 쉼표로 구분한다."),
-                                        parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                        parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                         + " 생략하면 NOVEL만 조회한다."),
                                         parameterWithName("page").type(SimpleType.INTEGER).description("페이지. 0부터 시작"),
                                         parameterWithName("size").type(SimpleType.INTEGER).description("페이지 크기"))
@@ -128,7 +128,7 @@ class GetFilteredNovelsDocsTest {
     }
 
     // 기존 앱은 작품 유형을 보내지 않는다. 유형 없이 위임해 애플리케이션이 소설만 조회하게 한다.
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/novels/filtered")

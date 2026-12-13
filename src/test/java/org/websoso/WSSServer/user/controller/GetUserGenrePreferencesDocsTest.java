@@ -73,7 +73,7 @@ class GetUserGenrePreferencesDocsTest {
     @Test
     void documentGenrePreferences() throws Exception {
         mockMvc.perform(get("/users/{userId}/preferences/genres", OWNER_ID)
-                        .queryParam("contentTypes", "NOVEL,WEBTOON")
+                        .queryParam("contentType", "ALL")
                         .with(accessToken(VISITOR_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
@@ -83,12 +83,12 @@ class GetUserGenrePreferencesDocsTest {
                                 .tag("User")
                                 .summary("마이페이지 장르 취향 조회")
                                 .description("서재에 담은 작품의 장르별 개수를 많은 순으로 돌려줍니다. 0개인 장르도 포함합니다."
-                                        + " contentTypes를 보내면 해당 작품 유형에서 쓰는 장르(genre_scope) 기준으로 응답하고,"
+                                        + " contentType을 보내면 해당 작품 유형에서 쓰는 장르(genre_scope) 기준으로 응답하고,"
                                         + " 웹툰 신규 장르(액션·일상·개그·스포츠·GL)는 같은 개수일 때 기존 장르 뒤에 둡니다."
                                         + " 생략하면 기존 앱이 아는 소설 장르 9개만 응답합니다.")
                                 .pathParameters(parameterWithName("userId").description("서재 소유자 사용자 ID"))
-                                .queryParameters(parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                .queryParameters(parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                 + " 생략하면 기존 소설 장르 9개만 응답한다."))
                                 .responseSchema(Schema.schema("UserGenrePreferencesGetResponse"))
                                 .responseFields(
@@ -103,7 +103,7 @@ class GetUserGenrePreferencesDocsTest {
                 eq(List.of(NOVEL, WEBTOON)));
     }
 
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/users/{userId}/preferences/genres", OWNER_ID).with(accessToken(VISITOR_ID)))

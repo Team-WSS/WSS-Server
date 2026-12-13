@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.websoso.WSSServer.user.domain.User;
-import org.websoso.WSSServer.domain.common.ContentType;
+import org.websoso.WSSServer.domain.common.ContentTypeFilter;
 import org.websoso.WSSServer.domain.common.SortCriteria;
 import org.websoso.WSSServer.dto.keyword.KeywordPopularGetResponse;
 import org.websoso.WSSServer.dto.user.PushSettingGetResponse;
@@ -172,7 +172,7 @@ public class UserController {
     }
 
     /**
-     * 서재 V2 조회 API. contentTypes(NOVEL, WEBTOON)로 작품 유형을 거르며, 생략하면 모든 유형을 조회한다.
+     * 서재 V2 조회 API. contentType(NOVEL, WEBTOON, ALL)로 작품 유형을 거르며, 생략하면 모든 유형을 조회한다.
      */
     @GetMapping("/{userId}/novels/v2")
     public ResponseEntity<UserNovelsV2GetResponse> getUserNovelsAndNovelsV2(
@@ -190,12 +190,12 @@ public class UserController {
             @RequestParam(value = "unratedOnly", required = false) Boolean unratedOnly,
             @RequestParam(value = "attractivePoints", required = false) List<String> attractivePoints,
             @RequestParam(value = "keywords", required = false) List<String> keywords,
-            @RequestParam(value = "contentTypes", required = false) List<ContentType> contentTypes) {
+            @RequestParam(value = "contentType", required = false) ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
                 .body(userNovelService.getUserNovelsAndNovelsV2(visitor, userId, cursor, size, sortType, isInterest,
                         readStatuses, genres, isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints,
-                        keywords, contentTypes));
+                        keywords, ContentTypeFilter.toContentTypes(contentType)));
     }
 
     @GetMapping("/{userId}/novels/keywords")
@@ -222,17 +222,18 @@ public class UserController {
     }
 
     /**
-     * 마이페이지 장르 취향 조회 API. contentTypes(NOVEL, WEBTOON)를 보내면 해당 유형의 장르 범위로 응답하고,
+     * 마이페이지 장르 취향 조회 API. contentType(NOVEL, WEBTOON, ALL)을 보내면 해당 유형의 장르 범위로 응답하고,
      * 생략하면 기존 앱이 아는 소설 장르만 응답한다.
      */
     @GetMapping("/{userId}/preferences/genres")
     public ResponseEntity<UserGenrePreferencesGetResponse> getUserGenrePreferences(
             @AuthenticationPrincipal User visitor,
             @PathVariable("userId") Long ownerId,
-            @RequestParam(value = "contentTypes", required = false) List<ContentType> contentTypes) {
+            @RequestParam(value = "contentType", required = false) ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
-                .body(userNovelService.getUserGenrePreferences(visitor, ownerId, contentTypes));
+                .body(userNovelService.getUserGenrePreferences(visitor, ownerId,
+                        ContentTypeFilter.toContentTypes(contentType)));
     }
 
     @GetMapping("/{userId}/preferences/attractive-points")

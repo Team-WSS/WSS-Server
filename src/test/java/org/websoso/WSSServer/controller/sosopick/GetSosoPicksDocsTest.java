@@ -64,7 +64,7 @@ class GetSosoPicksDocsTest {
     @DisplayName("작품 유형으로 거른 소소픽 200 응답을 문서화한다")
     @Test
     void documentSosoPicks() throws Exception {
-        mockMvc.perform(get("/soso-picks").queryParam("contentTypes", "NOVEL,WEBTOON"))
+        mockMvc.perform(get("/soso-picks").queryParam("contentType", "ALL"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.sosoPicks[0].contentType").value("WEBTOON"))
@@ -73,9 +73,9 @@ class GetSosoPicksDocsTest {
                                 .tag("SosoPick")
                                 .summary("소소픽")
                                 .description("다른 독자들이 최근 서재에 담은 작품을 최대 10개 돌려줍니다."
-                                        + " contentTypes를 생략하면 소설만 돌려줍니다. 인증은 선택입니다.")
-                                .queryParameters(parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                        + " contentType을 생략하면 소설만 돌려줍니다. 인증은 선택입니다.")
+                                .queryParameters(parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                 + " 생략하면 NOVEL만 조회한다."))
                                 .responseSchema(Schema.schema("SosoPickGetResponse"))
                                 .responseFields(
@@ -90,7 +90,7 @@ class GetSosoPicksDocsTest {
         then(sosoPickService).should().getSosoPick(eq(List.of(NOVEL, WEBTOON)));
     }
 
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/soso-picks"))

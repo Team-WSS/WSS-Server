@@ -69,7 +69,7 @@ class GetTasteNovelsDocsTest {
     @DisplayName("작품 유형으로 거른 취향 추천 200 응답을 문서화한다")
     @Test
     void documentTasteNovels() throws Exception {
-        mockMvc.perform(get("/novels/taste").queryParam("contentTypes", "WEBTOON").with(accessToken(USER_ID)))
+        mockMvc.perform(get("/novels/taste").queryParam("contentType", "WEBTOON").with(accessToken(USER_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.tasteNovels[0].contentType").value("WEBTOON"))
@@ -78,9 +78,9 @@ class GetTasteNovelsDocsTest {
                                 .tag("Novel")
                                 .summary("취향 추천 작품")
                                 .description("로그인 사용자의 선호 장르로 최근 서재에 담긴 작품을 최대 10개 추천합니다."
-                                        + " contentTypes를 생략하면 소설만 추천합니다.")
-                                .queryParameters(parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                        + " contentType을 생략하면 소설만 추천합니다.")
+                                .queryParameters(parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                        .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                 + " 생략하면 NOVEL만 조회한다."))
                                 .responseSchema(Schema.schema("TasteNovelsGetResponse"))
                                 .responseFields(
@@ -100,7 +100,7 @@ class GetTasteNovelsDocsTest {
         then(searchNovelApplication).should().getTasteNovels(any(User.class), eq(List.of(WEBTOON)));
     }
 
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/novels/taste").with(accessToken(USER_ID)))

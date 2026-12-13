@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.websoso.WSSServer.domain.common.ContentType;
+import org.websoso.WSSServer.domain.common.ContentTypeFilter;
 import org.websoso.WSSServer.dto.sosoPick.SosoPickGetResponse;
 import org.websoso.WSSServer.service.SosoPickService;
 
@@ -21,13 +21,13 @@ public class SosoPickController {
     private final SosoPickService sosoPickService;
 
     /**
-     * 소소픽 조회 API. contentTypes(NOVEL, WEBTOON)를 생략하면 소설만 조회한다.
+     * 소소픽 조회 API. contentType(NOVEL, WEBTOON, ALL)을 생략하면 소설만 조회한다.
      */
     @GetMapping
     public ResponseEntity<SosoPickGetResponse> getSosoPick(
-            @RequestParam(required = false) List<ContentType> contentTypes) {
+            @RequestParam(required = false) ContentTypeFilter contentType) {
         return ResponseEntity
                 .status(OK)
-                .body(sosoPickService.getSosoPick(contentTypes));
+                .body(sosoPickService.getSosoPick(ContentTypeFilter.toContentTypes(contentType)));
     }
 }

@@ -70,7 +70,7 @@ class GetUserNovelsV2DocsTest {
 
         mockMvc.perform(get("/users/{userId}/novels/v2", OWNER_ID)
                         .queryParam("size", "10")
-                        .queryParam("contentTypes", "WEBTOON")
+                        .queryParam("contentType", "WEBTOON")
                         .with(accessToken(VISITOR_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
@@ -81,12 +81,12 @@ class GetUserNovelsV2DocsTest {
                                 .tag("User Novel")
                                 .summary("사용자 서재 작품 조회 V2")
                                 .description("사용자의 서재 작품을 조회합니다. 각 작품은 제목과 함께 작가명과 작품 유형을 반환합니다."
-                                        + " contentTypes로 작품 유형을 거르며, 생략하면 모든 유형을 조회합니다.")
+                                        + " contentType으로 작품 유형을 거르며, 생략하면 모든 유형을 조회합니다.")
                                 .pathParameters(parameterWithName("userId").description("서재 소유자 사용자 ID"))
                                 .queryParameters(
                                         parameterWithName("size").description("조회할 작품 개수"),
-                                        parameterWithName("contentTypes").optional()
-                                                .description("거를 작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분한다."
+                                        parameterWithName("contentType").optional()
+                                                .description("거를 작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                         + " 생략하면 모든 유형을 조회한다."))
                                 .responseSchema(Schema.schema("UserNovelsV2GetResponse"))
                                 .responseFields(

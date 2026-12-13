@@ -65,7 +65,7 @@ class GetNovelAutocompleteDocsTest {
     void documentAutocomplete() throws Exception {
         mockMvc.perform(get("/novels/autocomplete")
                         .queryParam("query", QUERY)
-                        .queryParam("contentTypes", "WEBTOON"))
+                        .queryParam("contentType", "WEBTOON"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.keywords[0]").value("화산귀환"))
@@ -74,13 +74,13 @@ class GetNovelAutocompleteDocsTest {
                                 .tag("Novel")
                                 .summary("검색어 자동완성")
                                 .description("제목에 검색어가 들어간 작품의 제목을 인기순으로 돌려줍니다."
-                                        + " contentTypes를 생략하면 소설 제목만 돌려줍니다.")
+                                        + " contentType을 생략하면 소설 제목만 돌려줍니다.")
                                 .queryParameters(
                                         parameterWithName("query").type(SimpleType.STRING).description("검색어"),
                                         parameterWithName("size").optional().type(SimpleType.INTEGER)
                                                 .defaultValue(10).description("최대 개수"),
-                                        parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                        parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                         + " 생략하면 NOVEL만 조회한다."))
                                 .responseSchema(Schema.schema("AutocompleteKeywordsResponse"))
                                 .responseFields(fieldWithPath("keywords[]").type(ARRAY).description("작품 제목 목록"))
@@ -89,7 +89,7 @@ class GetNovelAutocompleteDocsTest {
         then(searchNovelApplication).should().autocompleteKeywords(eq(QUERY), eq(10), eq(List.of(WEBTOON)));
     }
 
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/novels/autocomplete").queryParam("query", QUERY))

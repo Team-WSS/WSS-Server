@@ -68,7 +68,7 @@ class GetPopularNovelsDocsTest {
     @DisplayName("작품 유형으로 거른 오늘의 발견 200 응답을 문서화한다")
     @Test
     void documentPopularNovels() throws Exception {
-        mockMvc.perform(get("/novels/popular").queryParam("contentTypes", "NOVEL,WEBTOON"))
+        mockMvc.perform(get("/novels/popular").queryParam("contentType", "ALL"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.popularNovels[0].contentType").value("WEBTOON"))
@@ -77,12 +77,12 @@ class GetPopularNovelsDocsTest {
                                 .tag("Novel")
                                 .summary("오늘의 발견")
                                 .description("인기 작품을 최대 10개 무작위로 돌려줍니다. 인기 작품 중 요청한 작품 유형만 남긴 뒤 고릅니다."
-                                        + " contentTypes를 생략하면 소설만 돌려줍니다. 인증은 선택입니다.")
+                                        + " contentType을 생략하면 소설만 돌려줍니다. 인증은 선택입니다.")
                                 .queryParameters(
                                         parameterWithName("keywordSize").optional().type(SimpleType.INTEGER)
                                                 .defaultValue(2).description("작품마다 돌려줄 키워드 수"),
-                                        parameterWithName("contentTypes").optional().type(SimpleType.STRING)
-                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰)을 쉼표로 구분해 보낸다."
+                                        parameterWithName("contentType").optional().type(SimpleType.STRING)
+                                                .description("작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
                                                         + " 생략하면 NOVEL만 조회한다."))
                                 .responseSchema(Schema.schema("PopularNovelsGetResponse"))
                                 .responseFields(
@@ -108,7 +108,7 @@ class GetPopularNovelsDocsTest {
         then(searchNovelApplication).should().getTodayPopularNovels(isNull(), eq(2), eq(List.of(NOVEL, WEBTOON)));
     }
 
-    @DisplayName("contentTypes를 생략하면 작품 유형 없이 위임한다")
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
     @Test
     void delegatesWithoutContentTypesWhenOmitted() throws Exception {
         mockMvc.perform(get("/novels/popular"))
