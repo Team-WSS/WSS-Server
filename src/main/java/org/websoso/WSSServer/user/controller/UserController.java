@@ -221,13 +221,18 @@ public class UserController {
                         sortCriteria));
     }
 
+    /**
+     * 마이페이지 장르 취향 조회 API. contentTypes(NOVEL, WEBTOON)를 보내면 해당 유형의 장르 범위로 응답하고,
+     * 생략하면 기존 앱이 아는 소설 장르만 응답한다.
+     */
     @GetMapping("/{userId}/preferences/genres")
     public ResponseEntity<UserGenrePreferencesGetResponse> getUserGenrePreferences(
             @AuthenticationPrincipal User visitor,
-            @PathVariable("userId") Long ownerId) {
+            @PathVariable("userId") Long ownerId,
+            @RequestParam(value = "contentTypes", required = false) List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
-                .body(userNovelService.getUserGenrePreferences(visitor, ownerId));
+                .body(userNovelService.getUserGenrePreferences(visitor, ownerId, contentTypes));
     }
 
     @GetMapping("/{userId}/preferences/attractive-points")
