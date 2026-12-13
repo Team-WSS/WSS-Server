@@ -135,29 +135,35 @@ public class NovelController {
     /**
      * 인기있는 소설 조회 API (오늘의 발견)
      *
-     * @param user 로그인 유저 객체
+     * @param user         로그인 유저 객체
+     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
      * @return PopularNovelsGetResponse
      */
     @GetMapping("/popular")
     public ResponseEntity<PopularNovelsGetResponse> getTodayPopularNovels(@AuthenticationPrincipal User user,
-                                                                          @RequestParam(required = false, defaultValue = "2") Integer keywordSize) {
+                                                                          @RequestParam(required = false, defaultValue = "2") Integer keywordSize,
+                                                                          @RequestParam(required = false)
+                                                                          List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.getTodayPopularNovels(user, keywordSize));
+                .body(searchNovelApplication.getTodayPopularNovels(user, keywordSize, contentTypes));
     }
 
     /**
-     * 취향에 해당하는 웹소설 조회 API (취향 추천 작품 조회)
+     * 취향에 해당하는 작품 조회 API (취향 추천 작품 조회)
      *
-     * @param user 로그인 유저 객체
+     * @param user         로그인 유저 객체
+     * @param contentTypes 작품 유형(NOVEL, WEBTOON). 생략하면 소설만 조회한다.
      * @return TasteNovelsGetResponse
      */
     @GetMapping("/taste")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<TasteNovelsGetResponse> getTasteNovels(@AuthenticationPrincipal User user) {
+    public ResponseEntity<TasteNovelsGetResponse> getTasteNovels(@AuthenticationPrincipal User user,
+                                                                 @RequestParam(required = false)
+                                                                 List<ContentType> contentTypes) {
         return ResponseEntity
                 .status(OK)
-                .body(searchNovelApplication.getTasteNovels(user));
+                .body(searchNovelApplication.getTasteNovels(user, contentTypes));
     }
 
 }

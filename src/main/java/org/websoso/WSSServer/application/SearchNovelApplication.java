@@ -164,16 +164,16 @@ public class SearchNovelApplication {
         );
     }
 
-    // 선호 장르의 추천 작품과 집계 통계를 조회한다.
+    // 선호 장르의 추천 작품과 집계 통계를 조회한다. 작품 유형을 보내지 않으면 소설만 추천한다.
     @Transactional(readOnly = true)
-    public TasteNovelsGetResponse getTasteNovels(User user) {
+    public TasteNovelsGetResponse getTasteNovels(User user, List<ContentType> contentTypes) {
         // TODO: 선호하는 장르 리스트는 유저에서 가져오도록 해야함
         List<Genre> preferGenres = genrePreferenceRepository.findByUser(user)
                 .stream()
                 .map(GenrePreference::getGenre)
                 .toList();
 
-        List<Novel> tasteNovels = libraryService.getTasteNovels(preferGenres);
+        List<Novel> tasteNovels = libraryService.getTasteNovels(preferGenres, ContentType.orNovelOnly(contentTypes));
         List<Long> tasteNovelIds = tasteNovels.stream()
                 .map(Novel::getNovelId)
                 .toList();
@@ -189,9 +189,12 @@ public class SearchNovelApplication {
         return TasteNovelsGetResponse.of(tasteNovelGetResponses);
     }
 
+    // 오늘의 발견 작품을 조회한다. 인기작 중 요청한 작품 유형(없으면 소설)만 남긴 뒤 무작위로 고른다.
     @Transactional(readOnly = true)
-    public PopularNovelsGetResponse getTodayPopularNovels(User user, Integer keywordSize) {
-        List<Long> novelIdsFromPopularNovel = popularNovelService.getNovelIdsFromPopularNovel();
+    public PopularNovelsGetResponse getTodayPopularNovels(User user, Integer keywordSize,
+                                                          List<ContentType> contentTypes) {
+        List<Long> novelIdsFromPopularNovel = novelService.filterNovelIdsByContentTypes(
+                popularNovelService.getNovelIdsFromPopularNovel(), ContentType.orNovelOnly(contentTypes));
         List<Long> selectedNovelIdsFromPopularNovel = getSelectedNovelIdsFromPopularNovel(novelIdsFromPopularNovel);
         List<Novel> popularNovels = novelService.getSelectedPopularNovels(selectedNovelIdsFromPopularNovel);
         List<Long> blockedUserIds = user == null

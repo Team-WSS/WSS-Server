@@ -2,6 +2,7 @@ package org.websoso.WSSServer.novel.service;
 
 import static org.websoso.WSSServer.exception.error.CustomNovelError.NOVEL_NOT_FOUND;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -102,6 +103,14 @@ public class NovelServiceImpl {
 
     public List<Novel> getSelectedPopularNovels(List<Long> selectedPopularNovelIds) {
         return novelRepository.findAllById(selectedPopularNovelIds);
+    }
+
+    // 작품 ID 중 요청한 작품 유형에 해당하는 ID만 섞을 수 있는 목록으로 반환한다.
+    public List<Long> filterNovelIdsByContentTypes(List<Long> novelIds, List<ContentType> contentTypes) {
+        if (novelIds == null || novelIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(novelRepository.findNovelIdsByContentTypes(novelIds, contentTypes));
     }
 
 }

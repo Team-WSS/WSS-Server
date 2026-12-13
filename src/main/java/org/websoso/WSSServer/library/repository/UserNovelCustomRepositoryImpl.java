@@ -27,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.websoso.WSSServer.domain.Genre;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.library.domain.UserNovel;
 import org.websoso.WSSServer.domain.common.ReadStatus;
 import org.websoso.WSSServer.domain.common.UserNovelSortType;
@@ -133,15 +134,15 @@ public class UserNovelCustomRepositoryImpl implements UserNovelCustomRepository 
                 .fetch();
     }
 
-    // 선호 장르의 최신 평가 작품 10건과 통계를 조회한다.
+    // 선호 장르의 최신 평가 작품 중 요청한 작품 유형 10건과 통계를 조회한다.
     @Override
-    public List<Novel> findTasteNovels(List<Genre> preferGenres) {
+    public List<Novel> findTasteNovels(List<Genre> preferGenres, List<ContentType> contentTypes) {
         List<Long> tasteNovelIds = jpaQueryFactory
                 .select(novel.novelId)
                 .from(userNovel)
                 .join(userNovel.novel, novel)
                 .join(novelGenre).on(novelGenre.novel.eq(novel))
-                .where(novelGenre.genre.in(preferGenres))
+                .where(novelGenre.genre.in(preferGenres), novel.contentType.in(contentTypes))
                 .groupBy(novel.novelId)
                 .orderBy(userNovel.userNovelId.max().desc())
                 .limit(TASTE_NOVEL_LIMIT)

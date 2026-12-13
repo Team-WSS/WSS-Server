@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.websoso.WSSServer.domain.Genre;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.domain.common.UserNovelSortType;
 import org.websoso.WSSServer.library.repository.cursor.UserNovelCursor;
 import org.websoso.WSSServer.library.repository.projection.NovelInterestCount;
@@ -25,7 +26,7 @@ public interface UserNovelCustomRepository {
 
     List<Long> findTodayPopularNovelsId(Pageable pageable);
 
-    List<Novel> findTasteNovels(List<Genre> preferGenres);
+    List<Novel> findTasteNovels(List<Genre> preferGenres, List<ContentType> contentTypes);
 
     List<UserNovel> findFilteredUserNovels(Long userId, Boolean isInterest, List<String> readStatuses,
                                            List<String> attractivePoints, Float novelRating, String query,
