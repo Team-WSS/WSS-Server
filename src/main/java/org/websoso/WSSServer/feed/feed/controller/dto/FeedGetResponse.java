@@ -1,6 +1,7 @@
 package org.websoso.WSSServer.feed.feed.controller.dto;
 
 import java.util.List;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.feed.feed.domain.Feed;
 import org.websoso.WSSServer.feed.feed.domain.FeedImage;
 import org.websoso.WSSServer.novel.domain.Novel;
@@ -35,8 +36,10 @@ public record FeedGetResponse(
         String novelAuthor,
         Float feedWriterNovelRating,
         String novelDescription,
+        ContentType novelContentType,
         FeedCollectionDetailResponse collection
 ) {
+    // 피드와 연결 작품(유형 포함)·연결 컬렉션으로 피드 상세 응답을 만든다. 연결 작품이 없으면 작품 필드는 null이다.
     public static FeedGetResponse of(Feed feed, UserBasicInfo feedUserBasicInfo, Novel novel, Boolean isLiked,
                                      Boolean isMyFeed, Integer commentCount, FeedCollectionDetailResponse collection) {
         String title = null;
@@ -47,6 +50,7 @@ public record FeedGetResponse(
         String novelAuthor = null;
         Float feedWriterNovelRating = null;
         String novelDescription = null;
+        ContentType novelContentType = null;
 
         if (novel != null) {
             List<UserNovel> userNovels = novel.getUserNovels().stream()
@@ -64,6 +68,7 @@ public record FeedGetResponse(
             novelAuthor = novel.getAuthor();
             feedWriterNovelRating = getFeedWriterNovelRating(novel, feed.getUser().getUserId());
             novelDescription = novel.getNovelDescription();
+            novelContentType = novel.getContentType();
         }
 
         List<String> imageUrls = feed.getImages().stream()
@@ -94,6 +99,7 @@ public record FeedGetResponse(
                 novelAuthor,
                 feedWriterNovelRating,
                 novelDescription,
+                novelContentType,
                 collection
         );
     }

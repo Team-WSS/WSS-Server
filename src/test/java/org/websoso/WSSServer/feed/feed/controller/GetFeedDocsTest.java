@@ -37,6 +37,7 @@ import org.springframework.restdocs.payload.FieldDescriptor;
 import org.springframework.restdocs.snippet.Attributes;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.feed.feed.application.FeedFindApplication;
 import org.websoso.WSSServer.feed.feed.application.FeedLikeApplication;
 import org.websoso.WSSServer.feed.feed.application.FeedManagementApplication;
@@ -125,6 +126,7 @@ class GetFeedDocsTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.novelId").value(7))
+                .andExpect(jsonPath("$.novelContentType").value("NOVEL"))
                 .andExpect(jsonPath("$.collection.isAvailable").value(true))
                 .andExpect(jsonPath("$.collection.collectionId").value(COLLECTION_ID))
                 .andExpect(jsonPath("$.collection.novelCount").value(12))
@@ -167,7 +169,7 @@ class GetFeedDocsTest {
                 7L, "웹소소", "https://image.websoso/avatar/1.png", FEED_ID, "3일 전", "이 컬렉션 같이 보세요",
                 3, false, 2, 7L, "전지적 독자 시점", 120, 4.5f, false, false, false, true,
                 List.of("https://image.websoso/feed/1.png"), "https://image.websoso/novel/7.png", "fantasy", "싱숑",
-                4.0f, "작품 소개", collection));
+                4.0f, "작품 소개", ContentType.NOVEL, collection));
     }
 
     private ResourceSnippetParametersBuilder feed() {
@@ -206,6 +208,8 @@ class GetFeedDocsTest {
                 fieldWithPath("novelAuthor").type(STRING).optional().description("[작품] 작가"),
                 fieldWithPath("feedWriterNovelRating").type(NUMBER).optional().description("[작품] 피드 작성자의 작품 평점"),
                 fieldWithPath("novelDescription").type(STRING).optional().description("[작품] 작품 소개"),
+                fieldWithPath("novelContentType").type(STRING).optional()
+                        .description("[작품] 작품 유형. NOVEL(웹소설) 또는 WEBTOON(웹툰). 연결한 작품이 없으면 null"),
                 fieldWithPath("collection").type(OBJECT).optional()
                         .description("[컬렉션] 연결한 컬렉션. 연결하지 않았으면 null"),
                 fieldWithPath("collection.isAvailable").type(BOOLEAN).optional()

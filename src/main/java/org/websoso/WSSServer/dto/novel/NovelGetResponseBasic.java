@@ -1,5 +1,6 @@
 package org.websoso.WSSServer.dto.novel;
 
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.novel.domain.Novel;
 import org.websoso.WSSServer.library.domain.UserNovel;
 import org.websoso.WSSServer.novel.domain.NovelStatistics;
@@ -20,8 +21,10 @@ public record NovelGetResponseBasic(
         String readStatus,
         String startDate,
         String endDate,
-        Boolean isUserNovelInterest
+        Boolean isUserNovelInterest,
+        ContentType contentType
 ) {
+    // 작품 기본 정보와 사용자의 서재 기록으로 작품 상세 응답(작품 유형 포함)을 만든다.
     public static NovelGetResponseBasic of(Novel novel, UserNovel userNovel, String novelGenres,
                                            String novelGenreImage,
                                            Integer interestCount, Integer feedCount) {
@@ -50,7 +53,8 @@ public record NovelGetResponseBasic(
                     null,
                     null,
                     null,
-                    false
+                    false,
+                    novel.getContentType()
             );
         }
         return new NovelGetResponseBasic(
@@ -69,7 +73,8 @@ public record NovelGetResponseBasic(
                 userNovel.getStatus() == null ? null : userNovel.getStatus().name(),
                 userNovel.getStartDate() == null ? null : userNovel.getStartDate().toString(),
                 userNovel.getEndDate() == null ? null : userNovel.getEndDate().toString(),
-                userNovel.getIsInterest()
+                userNovel.getIsInterest(),
+                novel.getContentType()
         );
     }
 }
