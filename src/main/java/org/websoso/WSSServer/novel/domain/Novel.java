@@ -4,6 +4,8 @@ import static jakarta.persistence.GenerationType.IDENTITY;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -16,6 +18,7 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.library.domain.UserNovel;
 
 @Entity
@@ -41,6 +44,10 @@ public class Novel {
 
     @Column(columnDefinition = "Boolean default false", nullable = false)
     private Boolean isCompleted;
+
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(16) default 'NOVEL'", nullable = false)
+    private ContentType contentType = ContentType.NOVEL;
 
     @OneToOne(mappedBy = "novel", fetch = FetchType.LAZY)
     private NovelStatistics novelStatistics;
