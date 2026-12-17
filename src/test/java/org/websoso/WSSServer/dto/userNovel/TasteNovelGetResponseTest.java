@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.novel.domain.Novel;
 
 /**
@@ -27,6 +28,7 @@ class TasteNovelGetResponseTest {
         given(novel.getTitle()).willReturn("작품명");
         given(novel.getAuthor()).willReturn("작가명");
         given(novel.getNovelImage()).willReturn("https://example.com/novel.png");
+        given(novel.getContentType()).willReturn(ContentType.WEBTOON);
 
         TasteNovelGetResponse response = TasteNovelGetResponse.of(novel, 2L);
 
@@ -37,7 +39,8 @@ class TasteNovelGetResponseTest {
                 "https://example.com/novel.png",
                 2L,
                 0.0f,
-                0L
+                0L,
+                ContentType.WEBTOON
         ));
     }
 }

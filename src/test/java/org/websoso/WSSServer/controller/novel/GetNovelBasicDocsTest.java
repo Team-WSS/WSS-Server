@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.websoso.WSSServer.application.SearchNovelApplication;
 import org.websoso.WSSServer.controller.NovelController;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.dto.novel.NovelGetResponseBasic;
 import org.websoso.WSSServer.support.auth.AuthenticatedControllerTest;
 import org.websoso.WSSServer.user.domain.User;
@@ -65,6 +66,7 @@ class GetNovelBasicDocsTest {
                 .andExpect(jsonPath("$.novelRating").value(4.3))
                 .andExpect(jsonPath("$.novelRatingCount").value(8))
                 .andExpect(jsonPath("$.userNovelRating").value(3.0))
+                .andExpect(jsonPath("$.contentType").value("WEBTOON"))
                 .andDo(document("novels-basic-get",
                         resource(ResourceSnippetParameters.builder()
                                 .tag("Novel")
@@ -93,7 +95,9 @@ class GetNovelBasicDocsTest {
                                         fieldWithPath("startDate").type(STRING).description("독서 시작일"),
                                         fieldWithPath("endDate").type(STRING).description("독서 종료일"),
                                         fieldWithPath("isUserNovelInterest").type(BOOLEAN)
-                                                .description("현재 사용자의 관심 등록 여부"))
+                                                .description("현재 사용자의 관심 등록 여부"),
+                                        fieldWithPath("contentType").type(STRING)
+                                                .description("작품 유형. NOVEL(웹소설) 또는 WEBTOON(웹툰)"))
                                 .build())));
     }
 
@@ -114,7 +118,8 @@ class GetNovelBasicDocsTest {
                 "WATCHING",
                 "2026-09-01",
                 "2026-09-10",
-                true
+                true,
+                ContentType.WEBTOON
         );
     }
 }

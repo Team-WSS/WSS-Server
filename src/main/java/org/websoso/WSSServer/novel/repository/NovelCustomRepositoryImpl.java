@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.websoso.WSSServer.domain.Genre;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.library.domain.Keyword;
 import org.websoso.WSSServer.novel.domain.Novel;
 
@@ -43,22 +44,25 @@ public class NovelCustomRepositoryImpl implements NovelCustomRepository {
                 .fetchOne());
     }
 
+    /**
+     * 제목 일치 작품을 먼저, 작가만 일치하는 작품을 뒤에 두고 요청한 작품 유형으로 거른다.
+     */
     @Override
-    public Page<Novel> findSearchedNovels(Pageable pageable, String searchQuery) {
+    public Page<Novel> findSearchedNovels(Pageable pageable, String searchQuery, List<ContentType> contentTypes) {
 
         BooleanExpression authorContainsQuery = getCleanedString(novel.author).containsIgnoreCase(searchQuery);
 
         List<Novel> novelsByTitle = jpaQueryFactory
                 .selectFrom(novel)
                 .leftJoin(novel.novelStatistics, novelStatistics).fetchJoin()
-                .where(titleContainsQuery(searchQuery))
+                .where(titleContainsQuery(searchQuery), contentTypeIn(contentTypes))
                 .orderBy(novelStatistics.popularity.desc(), novel.novelId.asc())
                 .fetch();
 
         List<Novel> novelsByAuthor = jpaQueryFactory
                 .selectFrom(novel)
                 .leftJoin(novel.novelStatistics, novelStatistics).fetchJoin()
-                .where(authorContainsQuery.and(titleContainsQuery(searchQuery).not()))
+                .where(authorContainsQuery.and(titleContainsQuery(searchQuery).not()), contentTypeIn(contentTypes))
                 .orderBy(novelStatistics.popularity.desc(), novel.novelId.asc())
                 .fetch();
 
@@ -80,9 +84,13 @@ public class NovelCustomRepositoryImpl implements NovelCustomRepository {
         );
     }
 
+    /**
+     * 상세 탐색 조건(장르·연재 상태·평점·키워드·판매처·작품 유형)에 맞는 작품을 인기순으로 조회한다.
+     */
     @Override
     public Page<Novel> findFilteredNovels(Pageable pageable, List<Genre> genres, Boolean isCompleted, Float novelRatingStart,
-                                          Float novelRatingEnd, List<Keyword> keywords, List<String> platformNames) {
+                                          Float novelRatingEnd, List<Keyword> keywords, List<String> platformNames,
+                                          List<ContentType> contentTypes) {
 
         JPAQuery<Novel> query = jpaQueryFactory
                 .selectFrom(novel)
@@ -118,20 +126,23 @@ public class NovelCustomRepositoryImpl implements NovelCustomRepository {
                                 : hasAnyKeyword(keywords),
                         hasPlatformFilter
                                 ? platform.platformName.in(platformNames)
-                                : null
-
+                                : null,
+                        contentTypeIn(contentTypes)
                 )
                 .orderBy(novelStatistics.popularity.desc(), novel.novelId.asc());
 
         return applyPagination(pageable, query);
     }
 
+    /**
+     * 제목이 검색어를 포함하는 요청 유형의 작품을 인기순으로 최대 limitSize개 조회한다.
+     */
     @Override
-    public List<Novel> findAutocompleteNovels(String searchQuery, int limitSize) {
+    public List<Novel> findAutocompleteNovels(String searchQuery, int limitSize, List<ContentType> contentTypes) {
         return jpaQueryFactory
                 .selectFrom(novel)
                 .leftJoin(novel.novelStatistics, novelStatistics)
-                .where(titleContainsQuery(searchQuery))
+                .where(titleContainsQuery(searchQuery), contentTypeIn(contentTypes))
                 .orderBy(novelStatistics.popularity.desc(), novel.novelId.asc())
                 .limit(limitSize)
                 .fetch();
@@ -146,6 +157,15 @@ public class NovelCustomRepositoryImpl implements NovelCustomRepository {
                 .leftJoin(novelGenre.genre, genre).fetchJoin()
                 .where(novel.novelId.in(novelIds))
                 .fetch();
+    }
+
+    /**
+     * 작품 유형 조건을 만든다. 유형 목록이 비어 있으면 거르지 않는다.
+     */
+    private BooleanExpression contentTypeIn(List<ContentType> contentTypes) {
+        return contentTypes == null || contentTypes.isEmpty()
+                ? null
+                : novel.contentType.in(contentTypes);
     }
 
     private BooleanExpression titleContainsQuery(String searchQuery) {
