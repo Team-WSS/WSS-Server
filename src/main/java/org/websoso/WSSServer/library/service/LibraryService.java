@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.websoso.WSSServer.domain.Genre;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.user.domain.User;
 import org.websoso.WSSServer.domain.common.ReadStatus;
 import org.websoso.WSSServer.exception.exception.CustomUserNovelException;
@@ -146,8 +147,9 @@ public class LibraryService {
         return userNovelRepository.countByNovelAndStatus(novel, QUIT);
     }
 
-    public List<Novel> getTasteNovels(List<Genre> preferGenres) {
-        return userNovelRepository.findTasteNovels(preferGenres);
+    // 선호 장르의 취향 추천 작품을 요청한 작품 유형으로 걸러 조회한다.
+    public List<Novel> getTasteNovels(List<Genre> preferGenres, List<ContentType> contentTypes) {
+        return userNovelRepository.findTasteNovels(preferGenres, contentTypes);
     }
 
     @Transactional(readOnly = true)

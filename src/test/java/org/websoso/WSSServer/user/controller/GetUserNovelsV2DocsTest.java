@@ -17,6 +17,7 @@ import static org.springframework.restdocs.payload.PayloadDocumentation.fieldWit
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.websoso.WSSServer.domain.common.ContentType.WEBTOON;
 import static org.websoso.WSSServer.support.auth.TestBearerToken.accessToken;
 
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
@@ -63,22 +64,30 @@ class GetUserNovelsV2DocsTest {
     void documentUserNovelsV2() throws Exception {
         given(userNovelService.getUserNovelsAndNovelsV2(
                 any(User.class), eq(OWNER_ID), isNull(), eq(10), eq("created_desc"),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull()))
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(List.of(WEBTOON))))
                 .willReturn(userNovelsResponse());
 
         mockMvc.perform(get("/users/{userId}/novels/v2", OWNER_ID)
                         .queryParam("size", "10")
+                        .queryParam("contentType", "WEBTOON")
                         .with(accessToken(VISITOR_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.userNovels[0].author").value("작가명"))
+                .andExpect(jsonPath("$.userNovels[0].contentType").value("WEBTOON"))
                 .andDo(document("users-novels-v2-get",
                         resource(ResourceSnippetParameters.builder()
                                 .tag("User Novel")
                                 .summary("사용자 서재 작품 조회 V2")
-                                .description("사용자의 서재 작품을 조회합니다. 각 작품은 제목과 함께 작가명을 반환합니다.")
+                                .description("사용자의 서재 작품을 조회합니다. 각 작품은 제목과 함께 작가명과 작품 유형을 반환합니다."
+                                        + " contentType으로 작품 유형을 거르며, 생략하면 모든 유형을 조회합니다.")
                                 .pathParameters(parameterWithName("userId").description("서재 소유자 사용자 ID"))
-                                .queryParameters(parameterWithName("size").description("조회할 작품 개수"))
+                                .queryParameters(
+                                        parameterWithName("size").description("조회할 작품 개수"),
+                                        parameterWithName("contentType").optional()
+                                                .description("거를 작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
+                                                        + " 생략하면 모든 유형을 조회한다."))
                                 .responseSchema(Schema.schema("UserNovelsV2GetResponse"))
                                 .responseFields(
                                         fieldWithPath("userNovelCount").type(NUMBER).description("필터에 해당하는 전체 작품 수"),
@@ -102,7 +111,9 @@ class GetUserNovelsV2DocsTest {
                                         fieldWithPath("userNovels[].keywords[]").type(ARRAY)
                                                 .description("서재 소유자가 선택한 키워드"),
                                         fieldWithPath("userNovels[].myFeeds[]").type(ARRAY)
-                                                .description("서재 소유자가 이 작품에 작성한 피드 내용"))
+                                                .description("서재 소유자가 이 작품에 작성한 피드 내용"),
+                                        fieldWithPath("userNovels[].contentType").type(STRING)
+                                                .description("작품 유형. NOVEL(웹소설) 또는 WEBTOON(웹툰)"))
                                 .build())));
     }
 
@@ -121,7 +132,8 @@ class GetUserNovelsV2DocsTest {
                 LocalDate.of(2026, 9, 1),
                 LocalDate.of(2026, 9, 10),
                 List.of("성장물"),
-                List.of("재미있게 읽는 중")
+                List.of("재미있게 읽는 중"),
+                WEBTOON
         );
 
         return new UserNovelsV2GetResponse(1L, true, "next-cursor", List.of(userNovel));

@@ -2,6 +2,7 @@ package org.websoso.WSSServer.dto.userNovel;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.library.domain.AttractivePoint;
 import org.websoso.WSSServer.library.domain.Keyword;
 import org.websoso.WSSServer.novel.domain.Novel;
@@ -24,7 +25,8 @@ public record UserNovelAndNovelGetResponse(
         LocalDate startDate,
         LocalDate endDate,
         List<String> keywords,
-        List<String> myFeeds
+        List<String> myFeeds,
+        ContentType contentType
 ) {
     public static UserNovelAndNovelGetResponse from(
             UserNovel userNovel,
@@ -34,6 +36,7 @@ public record UserNovelAndNovelGetResponse(
         return from(userNovel, feeds);
     }
 
+    // 서재 작품과 작품 통계·매력 포인트·키워드·내 피드로 서재 항목 응답(작품 유형 포함)을 만든다.
     public static UserNovelAndNovelGetResponse from(UserNovel userNovel, List<String> feeds) {
         Novel novel = userNovel.getNovel();
         NovelStatistics statistics = novel.getNovelStatistics();
@@ -67,7 +70,8 @@ public record UserNovelAndNovelGetResponse(
                 userNovel.getStartDate(),
                 userNovel.getEndDate(),
                 keywords,
-                feeds
+                feeds,
+                novel.getContentType()
         );
     }
 }

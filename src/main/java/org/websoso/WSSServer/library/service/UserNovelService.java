@@ -1,14 +1,15 @@
 package org.websoso.WSSServer.library.service;
 
 import static org.websoso.WSSServer.domain.common.Gender.M;
-import static org.websoso.WSSServer.exception.error.CustomGenreError.GENRE_NOT_FOUND;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import org.websoso.WSSServer.user.domain.User;
 import org.websoso.WSSServer.library.domain.UserNovel;
 import org.websoso.WSSServer.library.domain.UserNovelAttractivePoint;
 import org.websoso.WSSServer.library.domain.UserNovelKeyword;
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.domain.common.Gender;
 import org.websoso.WSSServer.domain.common.SortCriteria;
 import org.websoso.WSSServer.domain.common.UserNovelSortType;
@@ -37,7 +39,6 @@ import org.websoso.WSSServer.dto.userNovel.UserNovelAndNovelsGetResponse;
 import org.websoso.WSSServer.dto.userNovel.UserNovelAndNovelsGetResponseLegacy;
 import org.websoso.WSSServer.dto.userNovel.UserNovelsV2GetResponse;
 import org.websoso.WSSServer.dto.userNovel.UserTasteAttractivePointPreferencesAndKeywordsGetResponse;
-import org.websoso.WSSServer.exception.exception.CustomGenreException;
 import org.websoso.WSSServer.feed.feed.repository.FeedRepository;
 import org.websoso.WSSServer.library.util.CursorCodec;
 import org.websoso.WSSServer.library.repository.cursor.UserNovelCursor;
@@ -59,12 +60,16 @@ public class UserNovelService {
     private final CursorCodec cursorCodec;
     private final UserNovelKeywordRepository userNovelKeywordRepository;
 
-    // TODO: 성별 우선순위 장르 목록과 앱 지원 장르 판단은 Genre 도메인의 일급 함수로 이전한다 (#664 리뷰).
+    // TODO: 성별·웹툰 우선순위 장르 목록과 앱 지원 장르 판단은 Genre 도메인의 일급 함수로 이전한다 (#664 리뷰).
     private static final List<String> priorityGenreNamesOfMale = List.of(
             "fantasy", "modernFantasy", "wuxia", "drama", "mystery", "lightNovel", "romance", "romanceFantasy", "BL"
     );
     private static final List<String> priorityGenreNamesOfFemale = List.of(
             "romance", "romanceFantasy", "fantasy", "modernFantasy", "wuxia", "drama", "mystery", "lightNovel", "BL"
+    );
+    // 웹툰 신규 장르는 성별과 관계없이 기존 장르 뒤에 이 순서로 둔다.
+    private static final List<String> priorityGenreNamesOfWebtoon = List.of(
+            "action", "daily", "comedy", "sports", "GL"
     );
 
     @Transactional(readOnly = true)
@@ -103,13 +108,14 @@ public class UserNovelService {
         return new UserNovelAndNovelsGetResponse(totalCount, isLoadable, userNovelAndNovelGetResponses);
     }
 
+    // 서재 V2 필터·정렬·커서로 사용자의 서재를 조회한다. 작품 유형을 보내지 않으면 모든 유형을 조회한다.
     @Transactional(readOnly = true)
     public UserNovelsV2GetResponse getUserNovelsAndNovelsV2(User visitor, Long ownerId, String cursor, int size,
                                                             String sortType, Boolean isInterest,
                                                             List<String> readStatuses, List<String> genres,
                                                             Boolean isCompleted, Float ratingMin, Float ratingMax,
                                                             Boolean unratedOnly, List<String> attractivePoints,
-                                                            List<String> keywords) {
+                                                            List<String> keywords, List<ContentType> contentTypes) {
         User owner = userService.getUserOrException(ownerId);
         Long visitorId = visitor == null ? null : visitor.getUserId();
         userService.validateProfileAccessible(owner, visitorId);
@@ -121,7 +127,7 @@ public class UserNovelService {
         int requestSize = Math.max(size, 0);
         List<UserNovel> fetchedUserNovels = userNovelRepository.findFilteredUserNovelsV2(ownerId, isInterest,
                 readStatuses, genres, isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords,
-                userNovelCursor, requestSize + 1, userNovelSortType);
+                contentTypes, userNovelCursor, requestSize + 1, userNovelSortType);
 
         boolean isLoadable = requestSize > 0 && fetchedUserNovels.size() > requestSize;
         List<UserNovel> userNovels = requestSize == 0
@@ -131,7 +137,7 @@ public class UserNovelService {
                         : fetchedUserNovels;
 
         Long totalCount = userNovelRepository.countByUserIdAndFiltersV2(ownerId, isInterest, readStatuses, genres,
-                isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords);
+                isCompleted, ratingMin, ratingMax, unratedOnly, attractivePoints, keywords, contentTypes);
 
         List<UserNovelAndNovelGetResponse> userNovelAndNovelGetResponses = buildUserNovelAndNovelGetResponses(
                 userNovels, ownerId, isOwner);
@@ -232,16 +238,19 @@ public class UserNovelService {
                         Collectors.mapping(Feed::getFeedContent, Collectors.toList())));
     }
 
+    // 마이페이지 장르 취향을 집계한다. 작품 유형을 보내지 않으면 기존 앱이 아는 소설 장르만, 보내면 유형별 장르 범위를 응답한다.
     @Transactional(readOnly = true)
-    public UserGenrePreferencesGetResponse getUserGenrePreferences(User visitor, Long ownerId) {
+    public UserGenrePreferencesGetResponse getUserGenrePreferences(User visitor, Long ownerId,
+                                                                   List<ContentType> contentTypes) {
         User owner = userService.getUserOrException(ownerId);
         Long visitorId = visitor == null ? null : visitor.getUserId();
         userService.validateProfileAccessible(owner, visitorId);
 
         //TODO genreMap은 Genre의 변화가 없다면 매번 repository에서 가져올 필요가 없음 -> 캐싱하여 사용하도록 리팩터링
-        List<Genre> allGenres = genreRepository.findAll().stream()
-                .filter(UserNovelService::isAppSupportedGenre)
-                .toList();
+        List<Genre> targetGenres = getPreferenceTargetGenres(contentTypes);
+        Set<String> targetGenreNames = targetGenres.stream()
+                .map(Genre::getGenreName)
+                .collect(Collectors.toSet());
 
         Map<Genre, Long> myGenreCountMap = userNovelRepository.findUserNovelByUser(owner)
                 .stream()
@@ -249,50 +258,59 @@ public class UserNovelService {
                 .map(Novel::getNovelGenres)
                 .flatMap(List::stream)
                 .map(NovelGenre::getGenre)
-                .filter(UserNovelService::isAppSupportedGenre)
+                .filter(genre -> targetGenreNames.contains(genre.getGenreName()))
                 .collect(Collectors.groupingBy(genre -> genre, Collectors.counting()));
 
-        allGenres.forEach(genre -> myGenreCountMap.putIfAbsent(genre, 0L));
+        targetGenres.forEach(genre -> myGenreCountMap.putIfAbsent(genre, 0L));
 
-        List<Genre> priorityOrderByGender = getPriorityOrderByGender(owner.getGender(), allGenres);
+        List<String> priorityGenreNames = getPriorityGenreNames(owner.getGender());
 
         List<UserGenrePreferenceGetResponse> genrePreferences = myGenreCountMap.entrySet()
                 .stream()
                 .sorted(Map.Entry.<Genre, Long>comparingByValue().reversed()
-                        .thenComparing(entry -> priorityOrderByGender.indexOf(entry.getKey())))
+                        .thenComparing(entry -> priorityIndex(priorityGenreNames, entry.getKey())))
                 .map(preferGenre -> UserGenrePreferenceGetResponse.of(preferGenre.getKey(), preferGenre.getValue()))
                 .toList();
 
         return UserGenrePreferencesGetResponse.of(genrePreferences);
     }
 
-    private static boolean isOwner(User visitor, Long ownerId) {
-        //TODO 현재는 비로그인 회원인 경우
-        return visitor != null && visitor.getUserId().equals(ownerId);
+    // 선호 장르 응답 대상 장르를 고른다. 작품 유형을 보내지 않은 기존 앱에는 앱이 아는 소설 장르만 준다.
+    private List<Genre> getPreferenceTargetGenres(List<ContentType> contentTypes) {
+        if (contentTypes == null || contentTypes.isEmpty()) {
+            return genreRepository.findAll().stream()
+                    .filter(UserNovelService::isAppSupportedGenre)
+                    .toList();
+        }
+        return genreRepository.findAllInScopeOf(contentTypes.stream().distinct().toList());
     }
 
     /**
      * 출시된 앱이 아는 기존 소설 장르(성별 우선순위 목록의 9개)인지 확인한다.
-     * TODO: 출시된 iOS는 모르는 장르명을 받으면 마이페이지 전체가 실패하므로 신규 장르(액션·일상·개그·스포츠·GL)를
-     *  선호 장르 응답에서 제외한다. 앱이 신규 장르를 지원하면 이 제한을 해제한다 (#662).
+     * TODO: 출시된 iOS는 모르는 장르명을 받으면 마이페이지 전체가 실패하므로 작품 유형을 보내지 않는 앱에는
+     *  신규 장르(액션·일상·개그·스포츠·GL)를 주지 않는다. 웹툰을 모르는 앱 버전이 사라지면 해제한다 (#662, #663).
      */
     private static boolean isAppSupportedGenre(Genre genre) {
         return priorityGenreNamesOfFemale.contains(genre.getGenreName());
     }
 
-    private List<Genre> getPriorityOrderByGender(Gender gender, List<Genre> allGenres) {
-        List<String> priorityGenreNames = gender.equals(M)
+    // 성별 우선순위 장르 뒤에 웹툰 신규 장르 순서를 붙여 0건 장르의 정렬 기준을 만든다.
+    private static List<String> getPriorityGenreNames(Gender gender) {
+        List<String> novelGenreNames = M.equals(gender)
                 ? priorityGenreNamesOfMale
                 : priorityGenreNamesOfFemale;
+        return Stream.concat(novelGenreNames.stream(), priorityGenreNamesOfWebtoon.stream()).toList();
+    }
 
-        return priorityGenreNames.stream()
-                .map(name -> allGenres.stream()
-                        .filter(genre -> genre.getGenreName().equals(name))
-                        .findFirst()
-                        .orElseThrow(() -> new CustomGenreException(GENRE_NOT_FOUND,
-                                "genre with the given genreName is not found"))
-                )
-                .toList();
+    // 우선순위 목록에서 장르의 순서를 구한다. 목록에 없는 장르는 맨 뒤로 보낸다.
+    private static int priorityIndex(List<String> priorityGenreNames, Genre genre) {
+        int index = priorityGenreNames.indexOf(genre.getGenreName());
+        return index < 0 ? Integer.MAX_VALUE : index;
+    }
+
+    private static boolean isOwner(User visitor, Long ownerId) {
+        //TODO 현재는 비로그인 회원인 경우
+        return visitor != null && visitor.getUserId().equals(ownerId);
     }
 
     @Transactional(readOnly = true)

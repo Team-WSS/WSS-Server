@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
@@ -22,6 +23,8 @@ import static org.springframework.restdocs.payload.PayloadDocumentation.fieldWit
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.websoso.WSSServer.domain.common.ContentType.NOVEL;
+import static org.websoso.WSSServer.domain.common.ContentType.WEBTOON;
 import static org.websoso.WSSServer.exception.error.CustomAuthError.ACCESS_TOKEN_EXPIRED;
 import static org.websoso.WSSServer.exception.error.CustomAuthError.INVALID_TOKEN;
 import static org.websoso.WSSServer.exception.error.CustomAuthError.WRONG_TOKEN_TYPE;
@@ -94,6 +97,10 @@ class GetNovelsDocsTest {
             "검색 결과가 0건이어도 저장하며, 같은 검색어의 다음 페이지 조회도 저장 시각을 갱신합니다.",
             "저장은 조회 응답과 무관한 비동기 처리라 실패해도 검색 결과에는 영향을 주지 않습니다.",
             "",
+            "contentType으로 조회할 작품 유형을 고릅니다. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보냅니다.",
+            "생략하면 웹툰을 모르는 기존 앱을 위해 소설만 조회합니다. 웹툰도 함께 보여주려면 ALL을 보냅니다.",
+            "작품 카드의 contentType으로 작품 유형을 구분합니다.",
+            "",
             "인증은 선택입니다. Authorization 헤더 없이 호출하면 비로그인 조회로 처리합니다.",
             "로그인 상태를 Try it out으로 확인하려면 상단 Authorize에 실제 Access Token을 입력해야 합니다.",
             "",
@@ -102,7 +109,7 @@ class GetNovelsDocsTest {
             "- 200 OK — 성공.",
             errorLine(MISSING_REQUEST_PARAMETER, PAGE_REQUIRED_MESSAGE) + " (size를 빼면 size 이름으로 반환합니다.)",
             errorLine(REQUEST_VALUE_TYPE_MISMATCH, RECORD_RECENT_SEARCH_MISMATCH_MESSAGE)
-                    + " (page, size, recordRecentSearch를 선언한 형식으로 변환하지 못했을 때 반환합니다.)",
+                    + " (page, size, recordRecentSearch, contentType을 선언한 형식으로 변환하지 못했을 때 반환합니다.)",
             errorLine(ACCESS_TOKEN_EXPIRED),
             errorLine(INVALID_TOKEN)
                     + " (Authorization 헤더 형식이 잘못됐거나 토큰이 손상됐을 때 반환합니다."
@@ -129,42 +136,63 @@ class GetNovelsDocsTest {
     @DisplayName("검색어로 작품을 찾는 200 응답을 문서화한다")
     @Test
     void documentSearchNovelsSuccess() throws Exception {
-        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean()))
+        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean(), any()))
                 .willReturn(searchedNovels());
 
-        mockMvc.perform(searchRequest().queryParam("recordRecentSearch", "true").with(accessToken(USER_ID)))
+        mockMvc.perform(searchRequest()
+                        .queryParam("recordRecentSearch", "true")
+                        .queryParam("contentType", "ALL")
+                        .with(accessToken(USER_ID)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.resultCount").value(2))
                 .andExpect(jsonPath("$.isLoadable").value(true))
                 .andExpect(jsonPath("$.novels[0].novelId").value(1))
+                .andExpect(jsonPath("$.novels[0].contentType").value("NOVEL"))
                 .andExpect(jsonPath("$.novels[1].novelId").value(2))
+                .andExpect(jsonPath("$.novels[1].contentType").value("WEBTOON"))
                 .andDo(document("novels-search",
                         resource(searchNovels()
                                 .responseSchema(RESPONSE_SCHEMA)
                                 .responseFields(searchNovelsResponseFields())
                                 .build())));
 
-        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(true));
+        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(true),
+                eq(List.of(NOVEL, WEBTOON)));
+    }
+
+    // 기존 앱은 작품 유형을 보내지 않는다. 생략하면 유형 없이 위임해 애플리케이션이 소설만 조회하게 한다.
+    @DisplayName("contentType을 생략하면 작품 유형 없이 위임한다")
+    @Test
+    void delegatesWithoutContentTypesWhenParameterIsOmitted() throws Exception {
+        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean(), any()))
+                .willReturn(searchedNovels());
+
+        mockMvc.perform(searchRequest().with(accessToken(USER_ID)))
+                .andExpect(status().isOk());
+
+        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(true),
+                isNull());
     }
 
     // 기존 클라이언트는 파라미터를 보내지 않는다. 생략이 곧 저장이라는 기본값 계약을 고정한다.
     @DisplayName("recordRecentSearch를 생략하면 최근 검색어를 저장하도록 위임한다")
     @Test
     void delegatesWithRecordRecentSearchTrueWhenParameterIsOmitted() throws Exception {
-        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean()))
+        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean(), any()))
                 .willReturn(searchedNovels());
 
         mockMvc.perform(searchRequest().with(accessToken(USER_ID)))
                 .andExpect(status().isOk());
 
-        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(true));
+        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(true),
+                isNull());
     }
 
     @DisplayName("recordRecentSearch가 false면 최근 검색어를 저장하지 않도록 위임한다")
     @Test
     void delegatesWithRecordRecentSearchFalse() throws Exception {
-        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean()))
+        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean(), any()))
                 .willReturn(searchedNovels());
 
         mockMvc.perform(searchRequest().queryParam("recordRecentSearch", "false").with(accessToken(USER_ID)))
@@ -172,20 +200,21 @@ class GetNovelsDocsTest {
                 .andExpect(jsonPath("$.resultCount").value(2))
                 .andExpect(jsonPath("$.novels[0].novelId").value(1));
 
-        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(false));
+        then(searchNovelApplication).should().searchNovels(any(User.class), eq(QUERY), eq(0), eq(10), eq(false),
+                isNull());
     }
 
     // 비로그인 호출은 인증 오류가 아니다. 사용자 없이 그대로 조회로 위임되는지 확인한다.
     @DisplayName("Authorization 헤더가 없는 검색은 비로그인 조회로 위임한다")
     @Test
     void delegatesWithoutUserWhenRequestIsAnonymous() throws Exception {
-        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean()))
+        given(searchNovelApplication.searchNovels(any(), anyString(), anyInt(), anyInt(), anyBoolean(), any()))
                 .willReturn(searchedNovels());
 
         mockMvc.perform(searchRequest())
                 .andExpect(status().isOk());
 
-        then(searchNovelApplication).should().searchNovels(null, QUERY, 0, 10, true);
+        then(searchNovelApplication).should().searchNovels(null, QUERY, 0, 10, true, null);
     }
 
     @DisplayName("페이지를 보내지 않은 요청의 400 COMMON-004 응답을 문서화한다")
@@ -302,7 +331,11 @@ class GetNovelsDocsTest {
                                 .type(SimpleType.BOOLEAN)
                                 .defaultValue(true)
                                 .description("이번 검색어를 최근 검색어로 저장할지 여부."
-                                        + " 생략하면 true다. false면 저장하지 않는다."));
+                                        + " 생략하면 true다. false면 저장하지 않는다."),
+                        parameterWithName("contentType").optional()
+                                .type(SimpleType.STRING)
+                                .description("조회할 작품 유형. NOVEL(웹소설), WEBTOON(웹툰), ALL(전체) 중 하나를 보낸다."
+                                        + " 생략하면 NOVEL만 조회한다."));
     }
 
     private List<FieldDescriptor> searchNovelsResponseFields() {
@@ -318,16 +351,20 @@ class GetNovelsDocsTest {
                 fieldWithPath("novels[].interestCount").type(NUMBER).description("[작품 카드] 관심 등록 수"),
                 fieldWithPath("novels[].novelRating").type(NUMBER)
                         .description("[작품 카드] 평균 별점. 소수 첫째 자리까지 반올림한 값이며, 평가가 없으면 0.0이다."),
-                fieldWithPath("novels[].novelRatingCount").type(NUMBER).description("[작품 카드] 별점을 남긴 사용자 수"));
+                fieldWithPath("novels[].novelRatingCount").type(NUMBER).description("[작품 카드] 별점을 남긴 사용자 수"),
+                fieldWithPath("novels[].contentType").type(STRING)
+                        .description("[작품 카드] 작품 유형. NOVEL(웹소설) 또는 WEBTOON(웹툰)이다."));
     }
 
     private SearchedNovelsResponse searchedNovels() {
         return SearchedNovelsResponse.of(
                 List.of(
                         new NovelSummaryResponse(
-                                1L, "https://image.websoso.kr/novel/1.jpg", "재혼 황후", "알파타르트", 120L, 4.3f, 58L),
+                                1L, "https://image.websoso.kr/novel/1.jpg", "재혼 황후", "알파타르트", 120L, 4.3f, 58L,
+                                NOVEL),
                         new NovelSummaryResponse(
-                                2L, "https://image.websoso.kr/novel/2.jpg", "재혼 황후 외전", "알파타르트", 12L, 0.0f, 0L)),
+                                2L, "https://image.websoso.kr/novel/2.jpg", "재혼 황후", "알파타르트·히어리", 12L, 0.0f, 0L,
+                                WEBTOON)),
                 2L,
                 true);
     }

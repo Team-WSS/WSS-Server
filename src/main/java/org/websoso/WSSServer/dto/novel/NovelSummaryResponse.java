@@ -1,5 +1,6 @@
 package org.websoso.WSSServer.dto.novel;
 
+import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.novel.domain.Novel;
 import org.websoso.WSSServer.novel.domain.NovelStatistics;
 
@@ -10,10 +11,11 @@ public record NovelSummaryResponse(
         String author,
         long interestCount,
         float novelRating,
-        long novelRatingCount
+        long novelRatingCount,
+        ContentType contentType
 ) {
     /**
-     * 작품과 연결된 통계로 검색 결과 요약 응답을 생성한다.
+     * 작품과 연결된 통계로 검색 결과 요약 응답(작품 유형 포함)을 생성한다.
      */
     public static NovelSummaryResponse of(Novel novel, long interestCount) {
         NovelStatistics statistics = novel.getNovelStatistics();
@@ -31,7 +33,8 @@ public record NovelSummaryResponse(
                 novel.getAuthor(),
                 interestCount,
                 novelRating,
-                novelRatingCount
+                novelRatingCount,
+                novel.getContentType()
         );
     }
 }
