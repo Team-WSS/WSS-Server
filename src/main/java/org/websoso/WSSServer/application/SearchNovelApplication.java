@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -143,7 +142,7 @@ public class SearchNovelApplication {
                 novel,
                 libraryService.getLibraryOrNull(user, novel),
                 getNovelGenreNames(novelGenres),
-                getRandomNovelGenreImage(novelGenres),
+                getRepresentativeGenreImage(novelGenres),
                 libraryService.getInterestCount(novel),
                 feedRepository.countByNovelId(novelId)
         );
@@ -280,9 +279,11 @@ public class SearchNovelApplication {
                         () -> new CustomGenreException(GENRE_NOT_FOUND, "Genre with the given genreName is not found"));
     }
 
-    private String getRandomNovelGenreImage(List<NovelGenre> novelGenres) {
-        Random random = new Random();
-        return novelGenres.get(random.nextInt(novelGenres.size())).getGenre().getGenreImage();
+    // 대표 장르(장르명 알파벳순 첫 장르)의 아이콘을 돌려준다. 피드의 대표 장르와 같은 장르다 (#666).
+    private String getRepresentativeGenreImage(List<NovelGenre> novelGenres) {
+        return NovelGenre.findRepresentativeGenre(novelGenres)
+                .map(Genre::getGenreImage)
+                .orElse(null);
     }
 
     private List<Long> getSelectedNovelIdsFromPopularNovel(List<Long> popularNovelIds) {

@@ -426,6 +426,21 @@ class FeedCollectionQueryIntegrationTest {
         assertThat(feedIds).contains(linked.getFeedId(), plain.getFeedId());
     }
 
+    @DisplayName("장르가 여러 개인 작품은 피드 목록 쿼리와 작품 엔티티가 같은 대표 장르(장르명 알파벳순 첫 장르)를 쓴다")
+    @Test
+    void feedListAndNovelUseSameRepresentativeGenre() {
+        saveNovelGenre(novel, saveGenre("daily"));
+        saveNovelGenre(novel, saveGenre("comedy"));
+        Feed feed = saveFeed(writer, novel.getNovelId(), null);
+        flushAndClear();
+
+        FeedInfo info = feedQueryService.findFeedInfoRows(List.of(feed), null).get(0);
+        Novel loaded = entityManager.find(Novel.class, novel.getNovelId());
+
+        assertThat(info.genreName()).isEqualTo("comedy");
+        assertThat(loaded.getFirstGenreName()).isEqualTo(info.genreName());
+    }
+
     private List<Feed> saveLinkedFeeds(int count) {
         return java.util.stream.IntStream.range(0, count)
                 .mapToObj(i -> saveFeed(writer, novel.getNovelId(),
