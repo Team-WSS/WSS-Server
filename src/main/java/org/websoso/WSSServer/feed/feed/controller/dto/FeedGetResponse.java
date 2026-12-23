@@ -64,7 +64,7 @@ public record FeedGetResponse(
                             .mapToDouble(d -> d).sum(),
                     novelRatingCount);
             novelThumbnailImage = novel.getNovelImage();
-            novelGenre = novel.getNovelGenres().get(0).getGenre().getGenreName();
+            novelGenre = novel.getFirstGenreName();
             novelAuthor = novel.getAuthor();
             feedWriterNovelRating = getFeedWriterNovelRating(novel, feed.getUser().getUserId());
             novelDescription = novel.getNovelDescription();
