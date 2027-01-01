@@ -18,6 +18,7 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.websoso.WSSServer.domain.Genre;
 import org.websoso.WSSServer.domain.common.ContentType;
 import org.websoso.WSSServer.library.domain.UserNovel;
 
@@ -61,10 +62,13 @@ public class Novel {
     @OneToMany(mappedBy = "novel", fetch = FetchType.LAZY)
     private List<NovelPlatform> novelPlatforms = new ArrayList<>();
 
-    public String getFirstGenreName(){
-        return novelGenres.stream()
-                .findFirst()
-                .map(novelGenre -> novelGenre.getGenre().getGenreName()).orElse(null);
+    /**
+     * 대표 장르명. 장르가 여러 개면 장르명 알파벳순 첫 장르이고, 장르가 없으면 null이다 (#666).
+     */
+    public String getFirstGenreName() {
+        return NovelGenre.findRepresentativeGenre(novelGenres)
+                .map(Genre::getGenreName)
+                .orElse(null);
     }
 
 }

@@ -266,6 +266,7 @@ public class FeedQueryRepositoryImpl implements FeedQueryRepository {
                 );
     }
 
+    // 작품의 대표 장르명(장르명 알파벳순 첫 장르). NovelGenre.findRepresentativeGenre와 같은 기준이다 (#666).
     private JPQLQuery<String> firstGenreName() {
         QNovelGenre novelGenreSub = new QNovelGenre("firstGenreSub");
         QGenre genreSub = new QGenre("genreSub");

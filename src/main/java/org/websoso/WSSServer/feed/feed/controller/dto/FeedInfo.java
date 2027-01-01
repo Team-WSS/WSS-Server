@@ -119,12 +119,13 @@ public record FeedInfo(
         return Math.round((novelRatingSum / (float) novelRatingCount) * 10) / 10.0f;
     }
 
+    // 피드 작품의 대표 장르명(장르명 알파벳순 첫 장르)을 돌려준다. 피드 목록 쿼리와 같은 기준이다 (#666).
     private static String getNovelGenreName(Novel novel) {
         if (novel == null) {
             return null;
         }
 
-        return novel.getNovelGenres().get(0).getGenre().getGenreName();
+        return novel.getFirstGenreName();
     }
 
     private static Float getUserNovelRating(Novel novel, User user) {

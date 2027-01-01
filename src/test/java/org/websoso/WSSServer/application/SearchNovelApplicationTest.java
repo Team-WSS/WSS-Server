@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.websoso.WSSServer.domain.common.ContentType.NOVEL;
 import static org.websoso.WSSServer.domain.common.ContentType.WEBTOON;
@@ -130,6 +131,30 @@ class SearchNovelApplicationTest {
         assertThat(response.novelRating()).isEqualTo(4.3f);
         assertThat(response.novelRatingCount()).isEqualTo(8);
         then(novelService).should().getNovelWithStatisticsOrException(1L);
+    }
+
+    @DisplayName("장르가 여러 개인 작품의 장르 아이콘은 무작위가 아닌 대표 장르(장르명 알파벳순 첫 장르)의 아이콘이다")
+    @Test
+    void getsRepresentativeGenreImageForMultipleGenres() {
+        Genre daily = mock(Genre.class);
+        Genre comedy = mock(Genre.class);
+        NovelGenre dailyGenre = mock(NovelGenre.class);
+        NovelGenre comedyGenre = mock(NovelGenre.class);
+        given(dailyGenre.getGenre()).willReturn(daily);
+        given(comedyGenre.getGenre()).willReturn(comedy);
+        given(daily.getGenreName()).willReturn("daily");
+        given(comedy.getGenreName()).willReturn("comedy");
+        given(comedy.getGenreImage()).willReturn("https://example.com/comedy.png");
+        given(novelService.getNovelWithStatisticsOrException(1L)).willReturn(novel);
+        given(novelService.getGenresByNovel(novel)).willReturn(List.of(dailyGenre, comedyGenre));
+        given(novel.getNovelStatistics()).willReturn(novelStatistics);
+        given(novelStatistics.getAverageRating()).willReturn(new BigDecimal("4.250"));
+        given(novelStatistics.getRatingCount()).willReturn(8L);
+
+        NovelGetResponseBasic response = searchNovelApplication.getNovelInfoBasic(user, 1L);
+
+        assertThat(response.novelGenres()).isEqualTo("일상/개그");
+        assertThat(response.novelGenreImage()).isEqualTo("https://example.com/comedy.png");
     }
 
     // 추천 작품의 관심 수와 평점 통계를 컬렉션 로딩 없이 응답에 반영하는지 검증한다.
